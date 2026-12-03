@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <meta charset="utf-8">
+    <title>twoSegmentRate.mjs - Documentation</title>
+    
+    
+    <script src="scripts/prettify/prettify.js"></script>
+    <script src="scripts/prettify/lang-css.js"></script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc.css">
+    <script src="scripts/nav.js" defer></script>
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+
+<input type="checkbox" id="nav-trigger" class="nav-trigger" />
+<label for="nav-trigger" class="navicon-button x">
+  <div class="navicon"></div>
+</label>
+
+<label for="nav-trigger" class="overlay"></label>
+
+<nav >
+    
+    
+    <h2><a href="index.html">Home</a></h2><h3>Namespaces</h3><ul><li><a href="w-trade-trend.html">w-trade-trend</a><ul class='methods'><li data-type='method'><a href="w-trade-trend.html#.accel">accel</a></li><li data-type='method'><a href="w-trade-trend.html#.baseMaRatio">baseMaRatio</a></li><li data-type='method'><a href="w-trade-trend.html#.baseReturn">baseReturn</a></li><li data-type='method'><a href="w-trade-trend.html#.buildAxes">buildAxes</a></li><li data-type='method'><a href="w-trade-trend.html#.eventFlags">eventFlags</a></li><li data-type='method'><a href="w-trade-trend.html#.eventWithin">eventWithin</a></li><li data-type='method'><a href="w-trade-trend.html#.groupRuns">groupRuns</a></li><li data-type='method'><a href="w-trade-trend.html#.makeEntry">makeEntry</a></li><li data-type='method'><a href="w-trade-trend.html#.normMaxAbs">normMaxAbs</a></li><li data-type='method'><a href="w-trade-trend.html#.normValue">normValue</a></li><li data-type='method'><a href="w-trade-trend.html#.speed">speed</a></li><li data-type='method'><a href="w-trade-trend.html#.spread3">spread3</a></li><li data-type='method'><a href="w-trade-trend.html#.spreadColumns">spreadColumns</a></li><li data-type='method'><a href="w-trade-trend.html#.spreadOhlc">spreadOhlc</a></li><li data-type='method'><a href="w-trade-trend.html#.spreadRecent">spreadRecent</a></li><li data-type='method'><a href="w-trade-trend.html#.stabilityLevel">stabilityLevel</a></li><li data-type='method'><a href="w-trade-trend.html#.touchBalance">touchBalance</a></li><li data-type='method'><a href="w-trade-trend.html#.trendOf">trendOf</a></li><li data-type='method'><a href="w-trade-trend.html#.trendSegments">trendSegments</a></li><li data-type='method'><a href="w-trade-trend.html#.trendStates">trendStates</a></li><li data-type='method'><a href="w-trade-trend.html#.turnRate">turnRate</a></li><li data-type='method'><a href="w-trade-trend.html#.turningPoints">turningPoints</a></li><li data-type='method'><a href="w-trade-trend.html#.twoSegmentRate">twoSegmentRate</a></li></ul></li></ul>
+    
+</nav>
+
+<div id="main">
+    
+    <h1 class="page-title">twoSegmentRate.mjs</h1>
+    
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>import { fail, readList, readNums, readOpt, missingPrefix } from './core/check.mjs'
+import { winMean, hypotOf } from './core/num.mjs'
+
+
+/**
+ * 計算雙段之變化率
+ *
+ * 於第t根，後段 = 第t − m + 1至t根(最近m根)之各軸平均、前段 = 第t − m − n + 1至t − m根(其前n根)之各軸平均；rate = 兩者之歐氏距離sqrt(Σ_軸 (後段 − 前段)²)；sign = 方向軸(opt.dirAxis)之(後段 − 前段)之正負號(−1、0、1；規則帳本F3)。
+ * t &lt; n + m − 1(兩段不足)或任一軸於兩段內有缺值者，該根之rate與sign皆為NaN。各段之平均以補償加總(simple-statistics之sum)計算，距離以最大絕對值縮放後補償加總計算(不因平方而溢位或下溢，軸數不受展開參數之上限)。只用當根及其以前之資料。
+ *
+ * Unit Test: {@link https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-twoSegmentRate.test.mjs Github}
+ * @memberOf w-trade-trend
+ * @param {Array} axes 輸入各軸之序列陣列(等長；非有效數字視為缺值；例：buildAxes之結果之values)，無效時拋錯並帶索引
+ * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Integer} [opt.n=7] 輸入前段之根數正整數(調校值，非預期者改用預設)，預設7
+ * @param {Integer} [opt.m=1] 輸入後段之根數正整數(調校值，非預期者改用預設)，預設1
+ * @param {Integer} [opt.dirAxis] 輸入方向軸之序號(0至軸數 − 1之整數；決定sign之口徑之嚴格鍵，給了而無效即拋錯)，預設不給(sign為null)
+ * @param {Boolean} [opt.debug=false] 輸入是否於調校值非預期時警告布林值，預設false
+ * @param {Function} [opt.funLog] 輸入警告之輸出函數(opt.debug為true時才用)，未給則用console.warn
+ * @returns {Object} 回傳{ rate, sign }：rate為變化率陣列，sign為正負號陣列(未給opt.dirAxis者為null)
+ * @example
+ *
+ * let r = twoSegmentRate([[0, 0, 0, 3], [1, 1, 1, 5]], { n: 2, m: 1, dirAxis: 0 })
+ * console.log(r.rate, r.sign)
+ * // => [ NaN, NaN, 0, 5 ] [ NaN, NaN, 0, 1 ]
+ *
+ */
+function twoSegmentRate(axes, opt) {
+    let L = readList(axes, 'axes')
+    if (L.n &lt; 1) {
+        throw fail('axes', 'a non-empty array')
+    }
+    let A = []
+    for (let k = 0; k &lt; L.n; k++) {
+        let a = readNums(L.at(k), `axes[${k}]`)
+        if (A.length > 0 &amp;&amp; a.length !== A[0].length) {
+            throw fail(`axes[${k}]`, 'an array with the same length as axes[0]')
+        }
+        A.push(a)
+    }
+    let rd = readOpt('twoSegmentRate', opt)
+    //嚴格鍵先讀(無效即拋錯, 不先發調校值之警告)
+    let dirAxis = rd.strictInt('dirAxis', null, { min: 0, max: A.length - 1 }, 'an integer index of axes')
+    let nn = rd.int('n', 7, { min: 1 }, 'a positive integer')
+    let mm = rd.int('m', 1, { min: 1 }, 'a positive integer')
+    let len = A[0].length
+    let bads = A.map((a) => missingPrefix(a))
+    let rate = new Array(len).fill(NaN)
+    let sign = dirAxis === null ? null : new Array(len).fill(NaN)
+    for (let t = nn + mm - 1; t &lt; len; t++) {
+        let lo = t - mm - nn + 1
+        if (bads.some((p) => p[t + 1] - p[lo] > 0)) {
+            continue
+        }
+        let ds = []
+        for (let d = 0; d &lt; A.length; d++) {
+            let a = A[d]
+            let post = winMean(a, t - mm + 1, t)
+            let pre = winMean(a, lo, t - mm)
+            ds.push(post - pre)
+            if (d === dirAxis) {
+                let sg = Math.sign(post - pre)
+                sign[t] = sg === 0 ? 0 : sg
+            }
+        }
+        rate[t] = hypotOf(ds)
+    }
+    return { rate, sign }
+}
+
+
+export default twoSegmentRate
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+    
+    
+</div>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 03 2026 14:06:53 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+</footer>
+
+<script>prettyPrint();</script>
+<script src="scripts/polyfill.js"></script>
+<script src="scripts/linenumber.js"></script>
+
+
+
+</body>
+</html>
