@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <meta charset="utf-8">
+    <title>flipFlags.mjs - Documentation</title>
+    
+    
+    <script src="scripts/prettify/prettify.js"></script>
+    <script src="scripts/prettify/lang-css.js"></script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc.css">
+    <script src="scripts/nav.js" defer></script>
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+
+<input type="checkbox" id="nav-trigger" class="nav-trigger" />
+<label for="nav-trigger" class="navicon-button x">
+  <div class="navicon"></div>
+</label>
+
+<label for="nav-trigger" class="overlay"></label>
+
+<nav >
+    
+    
+    <h2><a href="index.html">Home</a></h2><h3>Namespaces</h3><ul><li><a href="w-trade-trend.html">w-trade-trend</a><ul class='methods'><li data-type='method'><a href="w-trade-trend.html#.accel">accel</a></li><li data-type='method'><a href="w-trade-trend.html#.baseMaFlat">baseMaFlat</a></li><li data-type='method'><a href="w-trade-trend.html#.baseMaRatio">baseMaRatio</a></li><li data-type='method'><a href="w-trade-trend.html#.baseReturn">baseReturn</a></li><li data-type='method'><a href="w-trade-trend.html#.baseReturnFlat">baseReturnFlat</a></li><li data-type='method'><a href="w-trade-trend.html#.buildAxes">buildAxes</a></li><li data-type='method'><a href="w-trade-trend.html#.eventFlags">eventFlags</a></li><li data-type='method'><a href="w-trade-trend.html#.eventWithin">eventWithin</a></li><li data-type='method'><a href="w-trade-trend.html#.flipBars">flipBars</a></li><li data-type='method'><a href="w-trade-trend.html#.flipFlags">flipFlags</a></li><li data-type='method'><a href="w-trade-trend.html#.groupRuns">groupRuns</a></li><li data-type='method'><a href="w-trade-trend.html#.makeEntry">makeEntry</a></li><li data-type='method'><a href="w-trade-trend.html#.normMaxAbs">normMaxAbs</a></li><li data-type='method'><a href="w-trade-trend.html#.normValue">normValue</a></li><li data-type='method'><a href="w-trade-trend.html#.speed">speed</a></li><li data-type='method'><a href="w-trade-trend.html#.spread3">spread3</a></li><li data-type='method'><a href="w-trade-trend.html#.spreadColumns">spreadColumns</a></li><li data-type='method'><a href="w-trade-trend.html#.spreadOhlc">spreadOhlc</a></li><li data-type='method'><a href="w-trade-trend.html#.spreadRecent">spreadRecent</a></li><li data-type='method'><a href="w-trade-trend.html#.stabilityLevel">stabilityLevel</a></li><li data-type='method'><a href="w-trade-trend.html#.touchBalance">touchBalance</a></li><li data-type='method'><a href="w-trade-trend.html#.touchFirst">touchFirst</a></li><li data-type='method'><a href="w-trade-trend.html#.trendOf">trendOf</a></li><li data-type='method'><a href="w-trade-trend.html#.trendSegments">trendSegments</a></li><li data-type='method'><a href="w-trade-trend.html#.trendStates">trendStates</a></li><li data-type='method'><a href="w-trade-trend.html#.turnRate">turnRate</a></li><li data-type='method'><a href="w-trade-trend.html#.turnTarget">turnTarget</a></li><li data-type='method'><a href="w-trade-trend.html#.turningPoints">turningPoints</a></li><li data-type='method'><a href="w-trade-trend.html#.twoSegmentRate">twoSegmentRate</a></li></ul></li></ul>
+    
+</nav>
+
+<div id="main">
+    
+    <h1 class="page-title">flipFlags.mjs</h1>
+    
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>import pseudoRandom from 'wsemi/src/pseudoRandom.mjs'
+import { fail, readInt, readOpt } from './core/check.mjs'
+
+
+//DESC_U, opt.rng 之回傳值之描述
+let DESC_U = 'a function that returns numbers within [0, 1)'
+
+
+/**
+ * 產生可播種之反號旗標(供flipBars用)
+ *
+ * 回傳長度n之0、1陣列，各根獨立以機率1/2為1：依序逐根取一個[0, 1)之亂數u，u &lt; 0.5為1(第0根亦取，故n不同之結果之前段相同；規則帳本R1)。
+ * 亂數：預設以種子opt.seed之wsemi之pseudoRandom(seed, true)(Mersenne Twister MT19937，同種子得同結果；本套件不自寫產生器)；或以opt.rng自給[0, 1)之亂數函數(與opt.seed擇一)；選項之形同w-statistic之makeShifts。
+ * 同一份旗標可交給多個標的之flipBars(同一時刻各標的同時反號，保留標的間之同步性)。非密碼學用途。
+ *
+ * Unit Test: {@link https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-flip.test.mjs Github}
+ * @memberOf w-trade-trend
+ * @param {Integer} n 輸入根數非負整數(數字字串可)，無效時拋錯
+ * @param {Object} [opt={}] 輸入設定物件，預設{}；opt.seed與opt.rng為決定可重現性之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)
+ * @param {Integer} [opt.seed=1] 輸入種子，0至4294967295之整數(數字字串可)，預設1
+ * @param {Function} [opt.rng=null] 輸入自給之亂數函數，回傳[0, 1)之數，與opt.seed擇一，給了而非函數、拋錯或回傳值無效時拋錯，預設null
+ * @returns {Array} 回傳旗標陣列(0或1)
+ * @example
+ *
+ * let u = [0.1, 0.9, 0.5, 0.49]
+ * let k = 0
+ * console.log(flipFlags(4, { rng: () => u[k++] }))
+ * // => [ 1, 0, 0, 1 ]
+ *
+ * console.log(flipFlags(6, { seed: 5489 }))
+ * // => [ 0, 1, 0, 0, 1, 0 ]
+ *
+ */
+function flipFlags(n, opt) {
+    let N = readInt(n, 'n', { use: 'count' }, 'a non-negative integer')
+    let rd = readOpt('flipFlags', opt)
+    //種子之範圍由本函數檢測(pseudoRandom 另收字串與任意有限數字); 通過者為數值
+    let seed = rd.strictInt('seed', null, { min: 0, max: 4294967295 }, 'an integer from 0 to 4294967295')
+    let rng = rd.strict('rng', null, (v) => typeof v === 'function', 'a function')
+    if (seed !== null &amp;&amp; rng !== null) {
+        throw fail('opt.rng', 'omitted when opt.seed is given')
+    }
+    let gen = rng !== null ? rng : pseudoRandom(seed === null ? 1 : seed, true)
+    let out = new Array(N)
+    for (let i = 0; i &lt; N; i++) {
+        //亂數函數之回傳值逐一檢查(拋錯或非 [0, 1) 之數皆拋固定訊息)
+        let u
+        try {
+            u = gen()
+        }
+        catch (err) {
+            throw fail('opt.rng', DESC_U)
+        }
+        if (!(typeof u === 'number' &amp;&amp; u >= 0 &amp;&amp; u &lt; 1)) {
+            //回傳拒絕中之 Promise(非同步之亂數函數)者須承接, 否則成為未處理之拒絕
+            Promise.resolve(u).catch(() => {})
+            throw fail('opt.rng', DESC_U)
+        }
+        out[i] = u &lt; 0.5 ? 1 : 0
+    }
+    return out
+}
+
+
+export default flipFlags
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+    
+    
+</div>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 04 2026 18:10:22 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+</footer>
+
+<script>prettyPrint();</script>
+<script src="scripts/polyfill.js"></script>
+<script src="scripts/linenumber.js"></script>
+
+
+
+</body>
+</html>
