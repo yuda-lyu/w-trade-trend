@@ -17,6 +17,7 @@ let WITH_OPT = [
     ['trendOf', (o) => NAMED.trendOf(Y40, 7, o), true],
     ['trendStates', (o) => NAMED.trendStates(SEG3, o), true],
     ['turningPoints', (o) => NAMED.turningPoints(SEG3, o), true],
+    ['turnTarget', (o) => NAMED.turnTarget(SEG3, 'B3', 1, o), true],
     ['spreadRecent', (o) => NAMED.spreadRecent([1], [1], [1], o), true],
     ['normValue', (o) => NAMED.normValue([1, 2], o), true],
     ['normMaxAbs', (o) => NAMED.normMaxAbs([1, 2], o), false],
@@ -27,12 +28,15 @@ let WITH_OPT = [
     ['buildAxes', (o) => NAMED.buildAxes([{ name: 'a', values: [1, 2] }], o), true],
     ['twoSegmentRate', (o) => NAMED.twoSegmentRate([[1, 2, 3]], o), true],
     ['touchBalance', (o) => NAMED.touchBalance(BARS, 1, o), true],
+    ['touchFirst', (o) => NAMED.touchFirst(BARS, 1, o), false],
+    ['flipFlags', (o) => NAMED.flipFlags(3, o), true],
+    ['flipBars', (o) => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], o), true],
 ]
 
 
 describe('unit-api', function() {
 
-    it('A1 預設匯出為凍結之聚合物件, 其鍵與具名匯出相同且為同一函數(28 個)', function() {
+    it('A1 預設匯出為凍結之聚合物件, 其鍵與具名匯出相同且為同一函數(34 個)', function() {
         //規格: 預設匯出一個聚合物件並可具名匯入
         let names = Object.keys(NAMED).filter((k) => k !== 'default').sort()
         assert.deepStrictEqual(Object.keys(WTradeTrend).sort(), names)
@@ -42,8 +46,8 @@ describe('unit-api', function() {
         assert.ok(Object.isFrozen(WTradeTrend))
         assert.deepStrictEqual(names, [
             'HORIZON_KINDS', 'KINDS', 'LEVELS', 'TURN_TYPES', 'USES',
-            'accel', 'baseMaRatio', 'baseReturn', 'buildAxes', 'eventFlags', 'eventWithin', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
-            'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turningPoints', 'twoSegmentRate',
+            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'eventFlags', 'eventWithin', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
+            'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'touchFirst', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turnTarget', 'turningPoints', 'twoSegmentRate',
         ].sort())
     })
 
@@ -91,6 +95,10 @@ describe('unit-api', function() {
             [() => NAMED.twoSegmentRate([[1, 2, 3]], { dirAxis: SECRET }), 'invalid opt.dirAxis: must be an integer index of axes'],
             [() => NAMED.touchBalance(BARS, 1, { direction: SECRET }), 'invalid opt.direction: must be an array'],
             [() => NAMED.trendSegments(Y40, 7, { lambda: SECRET }), 'invalid opt.lambda: must be a non-negative number'],
+            [() => NAMED.turnTarget(SEG3, 'B3', 1, { firstIndex: SECRET }), 'invalid opt.firstIndex: must be an array'],
+            [() => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], { mu: SECRET }), 'invalid opt.mu: must be a finite number'],
+            [() => NAMED.flipFlags(3, { seed: SECRET }), 'invalid opt.seed: must be an integer from 0 to 4294967295'],
+            [() => NAMED.flipFlags(3, { rng: SECRET }), 'invalid opt.rng: must be a function'],
         ]
         for (let [f, msg] of cases) {
             throwsMsg(assert, f, msg, SECRET)

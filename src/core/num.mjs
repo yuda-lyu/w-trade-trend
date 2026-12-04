@@ -65,9 +65,21 @@ let hypotOf = (ds) => {
 }
 
 
+//negAbsLog1p, 比 − 1(baseMaRatio、baseReturn 之輸出)⇒ −|ln(比)|(= −|log1p(比 − 1)|; 以零為中心): 非有限者、比 − 1 捨入為 −1 者(比約 5.6e-17 以下, log1p 為 −Infinity)為 NaN; 不輸出 −0
+let negAbsLog1p = (v) => {
+    //log1p(NaN)、log1p(Infinity) 非有限, log1p(−1) = −Infinity: 一律 NaN
+    let u = Math.log1p(v)
+    if (!Number.isFinite(u)) {
+        return NaN
+    }
+    return u === 0 ? 0 : -Math.abs(u)
+}
+
+
 export {
     ssSum,
     winMean,
     diffScaleOf,
-    hypotOf
+    hypotOf,
+    negAbsLog1p
 }

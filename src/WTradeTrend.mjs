@@ -4,6 +4,7 @@ import trendOf from './trendOf.mjs'
 import trendStates from './trendStates.mjs'
 import turningPoints from './turningPoints.mjs'
 import eventFlags from './eventFlags.mjs'
+import turnTarget from './turnTarget.mjs'
 import groupRuns from './groupRuns.mjs'
 import spread3 from './spread3.mjs'
 import spreadOhlc from './spreadOhlc.mjs'
@@ -18,10 +19,15 @@ import buildAxes from './buildAxes.mjs'
 import twoSegmentRate from './twoSegmentRate.mjs'
 import eventWithin from './eventWithin.mjs'
 import touchBalance from './touchBalance.mjs'
+import touchFirst from './touchFirst.mjs'
 import baseReturn from './baseReturn.mjs'
 import baseMaRatio from './baseMaRatio.mjs'
+import baseMaFlat from './baseMaFlat.mjs'
+import baseReturnFlat from './baseReturnFlat.mjs'
 import stabilityLevel from './stabilityLevel.mjs'
 import makeEntry from './makeEntry.mjs'
+import flipFlags from './flipFlags.mjs'
+import flipBars from './flipBars.mjs'
 
 
 /**
@@ -38,6 +44,7 @@ let WTradeTrend = Object.freeze({
     trendStates,
     turningPoints,
     eventFlags,
+    turnTarget,
     //序列之輔助
     groupRuns,
     //建軸
@@ -57,15 +64,21 @@ let WTradeTrend = Object.freeze({
     //目標
     eventWithin,
     touchBalance,
+    touchFirst,
     //簡單基準
     baseReturn,
     baseMaRatio,
+    baseReturnFlat,
+    baseMaFlat,
     //條件目錄
     LEVELS,
     HORIZON_KINDS,
     USES,
     stabilityLevel,
     makeEntry,
+    //對照(價格序列之保漂移重抽)
+    flipFlags,
+    flipBars,
 })
 
 
@@ -76,6 +89,7 @@ export {
     trendStates,
     turningPoints,
     eventFlags,
+    turnTarget,
     groupRuns,
     KINDS,
     spread3,
@@ -91,12 +105,17 @@ export {
     twoSegmentRate,
     eventWithin,
     touchBalance,
+    touchFirst,
     baseReturn,
     baseMaRatio,
+    baseReturnFlat,
+    baseMaFlat,
     LEVELS,
     HORIZON_KINDS,
     USES,
     stabilityLevel,
-    makeEntry
+    makeEntry,
+    flipFlags,
+    flipBars
 }
 export default WTradeTrend

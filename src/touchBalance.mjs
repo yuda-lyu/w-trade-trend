@@ -1,5 +1,5 @@
-import { fail, readObj, readNums, readPositives, readDirs, readInt, readOpt, strictArr, missingPrefix } from './core/check.mjs'
-import { winMean } from './core/num.mjs'
+import { fail, readInt, readDirs, readOpt, strictArr } from './core/check.mjs'
+import { readBars, sigmaOf } from './core/bars.mjs'
 
 
 //DESC_DIR, opt.direction 之描述
@@ -14,6 +14,7 @@ let DESC_DIR = 'an array of -1, 0, 1 or missing values with the same length as b
  * σ不可算(視窗不足或含缺值)或為0(視窗內各根高 = 低)、其後不足H根、或用到之值有缺值者，該根之up、down、net皆為NaN。
  * σ以各視窗之值直接平均(以2之冪縮放後補償加總，不以全段之前綴和相減；量級懸殊之值不吃掉小值，審計F21②)，只用當根及其以前；up、down、net用其後之根(目標)。比較時宜減去全部之根之同一量(見w-statistic之shiftMeanDiff)。
  * 觸及以「(高 − 收_i) ÷ 收_i >= σ_i」、「(收_i − 低) ÷ 收_i >= σ_i」判定(與上式數學上相同，與σ同為比值，捨入較少；σ極小時1 + σ會捨去σ)。高 − 低溢位而比值有限者以半值計算。
+ * 本函數計「根數」(其後H根中觸及之根數，不計先後)；要「先觸及哪一側」之目標見touchFirst(同一σ，兩者不得互代)。
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-target.test.mjs Github}
  * @memberOf w-trade-trend
@@ -33,18 +34,7 @@ let DESC_DIR = 'an array of -1, 0, 1 or missing values with the same length as b
  *
  */
 function touchBalance(bars, horizon, opt) {
-    let get = readObj(bars, 'bars', 'an object { high, low, close }')
-    let H = readNums(get('high'), 'bars.high')
-    let L = readNums(get('low'), 'bars.low')
-    let C = readPositives(get('close'), 'bars.close')
-    if (!(H.length === L.length && L.length === C.length)) {
-        throw fail('bars', 'an object { high, low, close } of arrays with the same length')
-    }
-    for (let i = 0; i < H.length; i++) {
-        if (H[i] < L[i]) {
-            throw fail(`bars.high[${i}]`, `greater than or equal to bars.low[${i}]`)
-        }
-    }
+    let { H, L, C } = readBars(bars)
     let hz = readInt(horizon, 'horizon', { min: 1 }, 'a positive integer')
     let n = C.length
     let rd = readOpt('touchBalance', opt)
@@ -54,19 +44,7 @@ function touchBalance(bars, horizon, opt) {
         throw fail('opt.direction', DESC_DIR)
     }
     let W = rd.int('volWindow', 42, { min: 1 }, 'a positive integer')
-    //σ: 各根之 (高 − 低) ÷ 收, 逐窗平均; 高 − 低 溢位而比值有限者以半值計算(外審 2026-12-03 指出); 仍非有限者(缺值、比值本身溢位)由 missingPrefix 計為缺值, 含之視窗為 NaN
-    let x = new Array(n)
-    for (let i = 0; i < n; i++) {
-        let span = H[i] - L[i]
-        x[i] = span === Infinity ? (H[i] / 2 - L[i] / 2) / (C[i] / 2) : span / C[i]
-    }
-    let pb = missingPrefix(x)
-    let sigma = new Array(n).fill(NaN)
-    for (let i = W - 1; i < n; i++) {
-        if (pb[i + 1] - pb[i - W + 1] === 0) {
-            sigma[i] = winMean(x, i - W + 1, i)
-        }
-    }
+    let sigma = sigmaOf(H, L, C, W)
     let up = new Array(n).fill(NaN)
     let down = new Array(n).fill(NaN)
     let net = new Array(n).fill(NaN)
