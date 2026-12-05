@@ -1,9 +1,9 @@
 {
   "name": "w-trade-trend",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "main": "dist/w-trade-trend.umd.js",
   "dependencies": {
-    "w-statistic": "^1.0.100",
+    "w-statistic": "^1.0.101",
     "wsemi": "^1.9.104"
   },
   "devDependencies": {
