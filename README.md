@@ -10,14 +10,89 @@ A method library for evaluating trends and turning points of price series: truth
 [![npm download](https://img.shields.io/npm/dm/w-trade-trend.svg)](https://npmjs.org/package/w-trade-trend) 
 [![jsdelivr download](https://img.shields.io/jsdelivr/npm/hm/w-trade-trend.svg)](https://www.jsdelivr.com/package/npm/w-trade-trend)
 
-## Documentation
-To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-trade-trend/global.html).
+## 定位
+交易趨勢與轉折之評估方法庫(真值、建軸、目標、條件目錄)
+
+## 何時用 / 不適用
+- 適用:對價格序列求事後之「真值趨勢」(分段線性)與六種轉折,作為研究時之標準答案
+- 適用:把開高低收等序列展開成特徵軸(值、速度、加速度、轉向率),並建立「其後 H 根內有某轉折」或「其後先觸及上方或下方」之目標
+- 適用:以簡單基準(近 S 期報酬、收盤對均線)比較新量,再把檢定結果整理成附穩定等級之條件目錄
+- 不適用:AUC、滾動位階、循環位移之檢定、族內校正與分級機率之擬合請用 w-statistic;技術指標之計算請用 w-data-trade
+- 不適用:即時預測或下單訊號(真值用到未來之資料,只作標準答案);策略之回測請用 w-trade-backtest
+
+## API 一覽
+<!-- wpt:api:start files=WTradeTrend.mjs -->
+
+| 名稱 | 參數 | 說明 |
+| --- | --- | --- |
+| trendSegments | y, avgLen, [opt], [opt.q], [opt.minSlope], [opt.minR2], [opt.minLen], [opt.lambda], [opt.debug], [opt.funLog] | 計算某尺度之分段線性真值趨勢(事後之標準答案) |
+| trendOf | y, scale, [opt] | 計算某尺度之分段線性真值趨勢(trendSegments之別名) |
+| trendStates | seg, [opt], [opt.firstIndex], [opt.n] | 計算各根之真值狀態 |
+| turningPoints | seg, [opt], [opt.firstIndex] | 計算六種轉折之位置 |
+| eventFlags | n, positions | 事件位置轉為逐根旗標 |
+| turnTarget | seg, turn, horizon, [opt], [opt.firstIndex], [opt.n] | 計算某種轉折之目標(限定於其前一狀態之根) |
+| groupRuns | keys | 連續相同之鍵分組 |
+| spread3 | values | 由一根之內之序列計算三種展開 |
+| spreadOhlc | open, high, low, close | 以開高低收計算三種展開 |
+| spreadRecent | times, srcTimes, srcValues, [opt], [opt.count], [opt.maxAge], [opt.debug], [opt.funLog] | 低頻或延後公布之量之三種展開 |
+| normValue | x, [opt], [opt.window], [opt.signed], [opt.debug], [opt.funLog] | 計算近N根正規化之值 |
+| normMaxAbs | x, [opt], [opt.window], [opt.debug], [opt.funLog] | 以近N根之最大絕對值正規化 |
+| speed | value, [opt], [opt.window], [opt.debug], [opt.funLog] | 計算速度 |
+| accel | value, [opt], [opt.window], [opt.debug], [opt.funLog] | 計算加速度 |
+| turnRate | x, [opt], [opt.n], [opt.debug], [opt.funLog] | 計算轉向率(波動頻率) |
+| spreadColumns | name, rows, [opt], [opt.signedMid], [opt.labels] | 把逐根之展開拆成三條原始量之欄 |
+| buildAxes | columns, [opt], [opt.window], [opt.turnN], [opt.kinds], [opt.debug], [opt.funLog] | 由原始量之欄建立軸集合 |
+| twoSegmentRate | axes, [opt], [opt.n], [opt.m], [opt.dirAxis], [opt.debug], [opt.funLog] | 計算雙段之變化率 |
+| eventWithin | flags, horizon | 計算其後H根內有事件之旗標 |
+| touchBalance | bars, horizon, [opt], [opt.volWindow], [opt.direction], [opt.debug], [opt.funLog] | 計算其後之價格碰觸 |
+| touchFirst | bars, horizon, [opt], [opt.volWindow], [opt.debug], [opt.funLog] | 計算其後之價格先觸及哪一側(短期目標) |
+| baseReturn | close, window | 計算簡單基準一：近S期報酬 |
+| baseMaRatio | close, window | 計算簡單基準二：收盤對S期均線 |
+| baseReturnFlat | close, window | 計算無趨勢目標之簡單基準二：近S期報酬之以零為中心之偏離 |
+| baseMaFlat | close, window | 計算無趨勢目標之簡單基準一：收盤對S期均線之以零為中心之偏離 |
+| stabilityLevel | segments | 判定條件之穩定等級 |
+| makeEntry | fields, fields.id, fields.condition, [fields.code], fields.horizon, fields.target, [fields.use], fields.segments, [fields.overlaps], [fields.limits] | 建立條件目錄之一條 |
+| flipFlags | n, [opt], [opt.seed], [opt.rng] | 產生可播種之反號旗標(供flipBars用) |
+| flipBars | bars, flags, [opt], [opt.mu] | 保漂移之正負號重抽(價格序列之對照) |
+
+<!-- wpt:api:end -->
 
 ## Installation
 
 ### Using npm(ES6 module):
 ```alias
 npm i w-trade-trend
+```
+
+## 用法
+合成之日線資料,不讀檔、不連網:
+```js
+import WTradeTrend from 'w-trade-trend'
+
+let W = WTradeTrend
+
+//合成之日線收盤之對數: 前 60 日漲、後 60 日跌
+let logClose = Array.from({ length: 120 }, (v, i) => Math.log(100) + 0.004 * (i < 60 ? i : 120 - i))
+
+//真值趨勢: 分段線性(平均段長約 20 日); 各段含 a(起點)、b(終點)、dir(1 漲 | -1 跌 | 0 無趨勢)等欄
+let seg = W.trendSegments(logClose, 20, { q: 1, minSlope: Math.log(1.0005), minR2: 0.5 })
+console.log(seg.segs.map((s) => `${s.a}-${s.b}:${s.dir}`).join(' '))
+// => 0-60:1 60-119:-1
+
+//轉折: 六種(A1~A3、B1~B3; B2 為漲轉跌), 各為位置陣列
+console.log(JSON.stringify(W.turningPoints(seg)))
+// => {"A1":[],"A2":[],"A3":[],"B1":[],"B2":[60],"B3":[]}
+
+//目標: 其後 18 日內有 B2 者為 1(只計當日為漲勢且其後夠 18 日者)
+let tt = W.turnTarget(seg, 'B2', 18)
+console.log(tt.label.filter((v) => v === 1).length)
+// => 18
+
+//建軸: 開高低收之三種展開 × 四種型態(值、速度、加速度、轉向率)
+let rows = logClose.map((v) => W.spreadOhlc(Math.exp(v), Math.exp(v) * 1.01, Math.exp(v) * 0.99, Math.exp(v)))
+let axes = W.buildAxes(W.spreadColumns('price', rows), { window: 30 })
+console.log(axes.length, axes.slice(0, 2).map((a) => a.name))
+// => 12 [ 'price|delta|value', 'price|range|value' ]
 ```
 
 #### Example:
@@ -252,3 +327,6 @@ let cov = await wdt.calcRangeCover(bars, 'Close', { kp: { '14day': 14 } })
 ## Tests
 
 `npm test`(`test/unit-*.test.mjs`;合成資料,不連網、不讀外部資料)。`trendSegments` 以移入前之參考實作之凍結副本(`test/tools/trendSegOrig.mjs`)對照非退化輸入之切法與方向,以兩趟法之直接回歸與窮舉切法(`test/tools/refTrend.mjs`)為獨立參考解;`unit-causal` 驗特徵類函數只用當根及其以前之資料;`unit-integration` 驗本套件之輸出交給 w-statistic 之接縫。
+
+## Documentation
+To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-trade-trend/global.html).
