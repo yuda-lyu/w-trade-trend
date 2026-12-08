@@ -78,7 +78,8 @@
 
 ### A1 匯出(`src/WTradeTrend.mjs`)
 
-- 預設匯出為凍結之聚合物件(34 個;原型移入之 28 個,另新增`baseReturnFlat`、`baseMaFlat`〔B3〕、`touchFirst`〔G4〕、`turnTarget`〔G5〕、`flipFlags`〔R1〕、`flipBars`〔R2〕),其鍵與具名匯出相同且為同一函數;一函數一檔(`src/<名>.mjs`,預設匯出),常數在`src/consts.mjs`;內部共用在`src/core/`(不匯出).
+- **建置入口只用具名匯出**(對應 w-package-tools R29:`umd`／`iife`／`cjs`／`amd` 之入口同時有 default 與具名匯出即建置失敗):入口 34 個具名匯出(原型移入之 28 個,另新增`baseReturnFlat`、`baseMaFlat`〔B3〕、`touchFirst`〔G4〕、`turnTarget`〔G5〕、`flipFlags`〔R1〕、`flipBars`〔R2〕),無`export default`,亦不另組聚合物件;整組以`import * as W`取用,以套件名經 UMD 者取得同一組;一函數一檔(`src/<名>.mjs`,預設匯出),常數在`src/consts.mjs`;內部共用在`src/core/`(不匯出).
+- 盤點:`git grep -n "export default" -- src/WTradeTrend.mjs` 應 0 筆.
 - **未檢測之函數不匯出**(審計 F4):原型之`prefix`、`fitRange`、`segmentKnots`、`segmentKnotsAvg`、`polyFit`、未檢之`trendSegments`不再匯出.
 - 測試:`unit-api` A1、A2.
 

@@ -131,7 +131,7 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 
 ## API
 
-純計算(輸入為陣列,不讀檔、不連網)。預設匯出為凍結之聚合物件,各函數亦可具名匯入(`w-trade-trend/src/WTradeTrend.mjs`)或以 `w-trade-trend/src/<名>.mjs` 取用。
+純計算(輸入為陣列,不讀檔、不連網)。以套件名 `import WTradeTrend from 'w-trade-trend'`(UMD)取得整組;以原始碼路徑取用者,入口 `w-trade-trend/src/WTradeTrend.mjs` 只有具名匯出(整組寫 `import * as W from …`),單一函數亦可由 `w-trade-trend/src/<名>.mjs` 取用。
 
 | 類 | 函數與常數 | 說明 |
 |---|---|---|
@@ -327,6 +327,12 @@ let cov = await wdt.calcRangeCover(bars, 'Close', { kp: { '14day': 14 } })
 ## Tests
 
 `npm test`(`test/unit-*.test.mjs`;合成資料,不連網、不讀外部資料)。`trendSegments` 以移入前之參考實作之凍結副本(`test/tools/trendSegOrig.mjs`)對照非退化輸入之切法與方向,以兩趟法之直接回歸與窮舉切法(`test/tools/refTrend.mjs`)為獨立參考解;`unit-causal` 驗特徵類函數只用當根及其以前之資料;`unit-integration` 驗本套件之輸出交給 w-statistic 之接縫。
+
+## Breaking changes
+
+### 入口不再有 default 匯出
+
+`w-trade-trend/src/WTradeTrend.mjs` 只有具名匯出。以原始碼路徑取用整組者改 `import * as W from 'w-trade-trend/src/WTradeTrend.mjs'`(命名空間物件,不可擴充、不可改寫);以套件名 `import WTradeTrend from 'w-trade-trend'`(UMD)取得整組之寫法不變,惟該物件不再含 `default` 鍵。
 
 ## Documentation
 To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-trade-trend/global.html).

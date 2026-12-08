@@ -1,4 +1,4 @@
-import WTradeTrend from './src/WTradeTrend.mjs'
+import * as WTradeTrend from './src/WTradeTrend.mjs'
 import WStatistic from 'w-statistic'
 
 

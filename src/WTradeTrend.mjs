@@ -32,11 +32,13 @@ import flipBars from './flipBars.mjs'
 
 /**
  * w-trade-trend：評估趨勢與轉折之方法庫(真值、建軸、目標、條件目錄；檢驗與分級機率見w-statistic)。
- * 預設匯出為凍結之聚合物件；各函數與常數亦可具名匯入。純計算(輸入為陣列，不讀檔、不連網)。
+ * 本入口只有具名匯出(無default)；整組取用寫import * as W from 'w-trade-trend/src/WTradeTrend.mjs'。純計算(輸入為陣列，不讀檔、不連網)。
  *
  * @namespace w-trade-trend
  */
-let WTradeTrend = Object.freeze({
+
+
+export {
     //真值趨勢(事後之標準答案)
     trendSegments,
     trendOf,
@@ -78,44 +80,5 @@ let WTradeTrend = Object.freeze({
     makeEntry,
     //對照(價格序列之保漂移重抽)
     flipFlags,
-    flipBars,
-})
-
-
-export {
-    trendSegments,
-    trendOf,
-    TURN_TYPES,
-    trendStates,
-    turningPoints,
-    eventFlags,
-    turnTarget,
-    groupRuns,
-    KINDS,
-    spread3,
-    spreadOhlc,
-    spreadRecent,
-    normValue,
-    normMaxAbs,
-    speed,
-    accel,
-    turnRate,
-    spreadColumns,
-    buildAxes,
-    twoSegmentRate,
-    eventWithin,
-    touchBalance,
-    touchFirst,
-    baseReturn,
-    baseMaRatio,
-    baseReturnFlat,
-    baseMaFlat,
-    LEVELS,
-    HORIZON_KINDS,
-    USES,
-    stabilityLevel,
-    makeEntry,
-    flipFlags,
     flipBars
 }
-export default WTradeTrend

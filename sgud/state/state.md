@@ -10,6 +10,8 @@
 - 最近驗證(2026-12-05,文件):`npm test` 136 passing、0 pending、0 failing;節內兩段範例碼以合成資料實跑可執行(#306 時);節內之量之文字定義與 w-data-trade 1.0.92 逐值相同、輸入檢核與預設週期表相符(#306 時);`calcBbpb` 之 6 日 `BBwidth` 之週期表(日線`opt.intervalSec: 86400`之`6day`)與欄名相符(#306 時);殘差之算法照文字實作與另一解法相符(#306 時),其起始處之邊界以合成資料實跑:日線窗 180 根者前 179 個有效配對無值、第 180 個起有值,4 小時線窗 1080 根者第 1080 個起有值.
 - 程式之最近驗證(2026-12-04,wsemi 1.9.100):`npm test` 136 passing(15 檔;連跑 5 次皆同);發布包解開之目錄再跑全套 136 passing;單點變異 114 項全殺;eslint 0 錯;`toolg/gDistRollup.mjs` 建置並`npm pack`於乾淨目錄離線安裝,UMD 與 ESM 皆 34 個匯出(版控之`dist/`未更新,由發布流程重建);`touchBalance`抽共用核心前後以 4 萬案對拍 0 差異(第一段).
 
+- 未發布(2026-12-08,建置入口):入口 `src/WTradeTrend.mjs` 只有具名匯出(34 個),已無 `export default`(帳本 A1;對應 w-package-tools R29);以原始碼路徑取整組者改 `import * as`,以套件名取用不變;`dist/` 由發布流程重建.本次 `npm test` 136 passing、0 pending、0 failing.
+
 ## 功能現況
 
 | 功能 | 函數 | 帳本 | 測試檔 | 現況 |
@@ -27,7 +29,7 @@
 | 條件目錄 | `stabilityLevel`、`makeEntry`、`LEVELS`、`HORIZON_KINDS`、`USES` | K1、K2 | `unit-catalog` | 完成(F5、F17②) |
 | 對照(價格序列之保漂移重抽) | `flipBars` | R2 | `unit-flip` | 完成(旗標由呼叫端給定;價格欄缺值拒收為有界例外) |
 | 對照之旗標(可播種) | `flipFlags` | R1 | `unit-flip` | 完成(亂數源 wsemi `pseudoRandom(seed, true)`,MT19937;本套件不自寫產生器) |
-| 匯出與輸入檢測 | `WTradeTrend`(34 個) | A1、A2、C1 | `unit-api` | 完成(F4;opt 逐鍵分類) |
+| 匯出與輸入檢測 | `src/WTradeTrend.mjs`(34 個具名匯出) | A1、A2、C1 | `unit-api` | 完成(F4;opt 逐鍵分類;無 default) |
 | 因果 | 特徵類函數 | C2 | `unit-causal` | 完成 |
 | w-statistic 之接縫 | — | I | `unit-integration` | 完成 |
 | 文件:條件之判定與分級(做法與已檢定之實例) | README 一節(無函數) | D1 | (文件,無自動測試) | 完成(定位、流程、13 條實例之驗證情境、同一目標之選用段、重驗清單;不載研究數字);節內各條之證據出自使用端之檢定,本套件未重驗 |

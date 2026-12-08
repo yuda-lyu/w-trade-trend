@@ -1,5 +1,6 @@
 import assert from 'assert'
-import WTradeTrend, * as NAMED from '../src/WTradeTrend.mjs'
+import * as NAMED from '../src/WTradeTrend.mjs'
+import * as CONSTS from '../src/consts.mjs'
 import { throwsMsg } from './tools/synth.mjs'
 
 
@@ -36,14 +37,21 @@ let WITH_OPT = [
 
 describe('unit-api', function() {
 
-    it('A1 預設匯出為凍結之聚合物件, 其鍵與具名匯出相同且為同一函數(34 個)', function() {
-        //規格: 預設匯出一個聚合物件並可具名匯入
-        let names = Object.keys(NAMED).filter((k) => k !== 'default').sort()
-        assert.deepStrictEqual(Object.keys(WTradeTrend).sort(), names)
+    it('A1 入口只有具名匯出(34 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
+        //規格: 帳本 A1(建置入口只用具名匯出; 整組以 import * as 取用)
+        let names = Object.keys(NAMED).sort()
+        assert.ok(!('default' in NAMED))
+        //各名為其來源之同一件: 函數為 src/<名>.mjs 之預設匯出(trendOf 為 trendSegments 之別名, 亦有自己之檔), 常數在 consts.mjs
         for (let k of names) {
-            assert.strictEqual(WTradeTrend[k], NAMED[k], k)
+            let src = Object.prototype.hasOwnProperty.call(CONSTS, k) ? CONSTS[k] : (await import(`../src/${k}.mjs`)).default
+            assert.strictEqual(NAMED[k], src, k)
         }
-        assert.ok(Object.isFrozen(WTradeTrend))
+        //整組之不可改動: 命名空間物件不可擴充、不可刪改(屬性描述子之 writable 為 true, 故 Object.isFrozen 為 false, 改以嚴格模式下賦值拋 TypeError 驗之)
+        assert.ok(!Object.isExtensible(NAMED) && Object.isSealed(NAMED))
+        assert.throws(() => {
+            // eslint-disable-next-line no-import-assign -- 刻意賦值, 驗命名空間不可改寫
+            NAMED.trendOf = null
+        }, TypeError)
         assert.deepStrictEqual(names, [
             'HORIZON_KINDS', 'KINDS', 'LEVELS', 'TURN_TYPES', 'USES',
             'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'eventFlags', 'eventWithin', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
@@ -56,7 +64,7 @@ describe('unit-api', function() {
         let internal = ['prefix', 'fitRange', 'segmentKnots', 'segmentKnotsAvg', 'polyFit']
         let moved = ['trimRange', 'rollingRank', 'strataOf', 'rollingCorr', 'rollingCorrMean', 'auc', 'shiftCapacity', 'makeShifts', 'shiftAuc', 'shiftMeanDiff', 'familyMaxZ', 'oneTailP', 'gradeQuantile', 'gradeCount', 'gradeCell', 'fitGradeProbs', 'evalGradeProbs']
         for (let k of [...internal, ...moved]) {
-            assert.ok(!(k in NAMED) && !(k in WTradeTrend), k)
+            assert.ok(!(k in NAMED), k)
         }
         //原型之 50 個匯出 = 本套件 28 + 內部 5 + 搬入 w-statistic 17
         assert.strictEqual(28 + internal.length + moved.length, 50)
