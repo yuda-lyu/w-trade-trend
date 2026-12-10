@@ -40,22 +40,39 @@ let readSegs = (seg) => {
 }
 
 
-//readFirstIndex, opt.firstIndex(嚴格鍵): 粗週期各點對映到細週期之第一根之根序(非負整數、嚴格遞增、長度 = 粗週期之點數); 未給回 null
-let readFirstIndex = (rd, nCoarse) => {
-    let F = strictArr(rd, 'firstIndex', (v, name) => readIntsIn(v, name, { min: 0 }, 'a non-negative integer'), 'an array of non-negative integers')
+//readIndexMap, opt.firstIndex、opt.lastIndex(嚴格鍵; key 為鍵名): 粗週期各點對映到細週期之第一根(firstIndex)或最後一根(lastIndex)之根序(非負整數、嚴格遞增、長度 = 粗週期之點數); 未給回 null
+let readIndexMap = (rd, key, nCoarse) => {
+    let F = strictArr(rd, key, (v, name) => readIntsIn(v, name, { min: 0 }, 'a non-negative integer'), 'an array of non-negative integers')
     if (F === null) {
         return null
     }
     if (F.length !== nCoarse) {
-        throw fail('opt.firstIndex', 'an array with one element per point of the segmented series')
+        throw fail(`opt.${key}`, 'an array with one element per point of the segmented series')
     }
     for (let i = 1; i < F.length; i++) {
         if (!(F[i] > F[i - 1])) {
-            throw fail(`opt.firstIndex[${i}]`, 'greater than the previous element')
+            throw fail(`opt.${key}[${i}]`, 'greater than the previous element')
         }
     }
     return F
 }
 
 
-export { readSegs, readFirstIndex }
+//readAlign, 對映之讀取(規則帳本 T2、T3): opt.firstIndex(取各粗點之第一根)與 opt.lastIndex(取各粗點之最後一根)擇一; 兩者皆未給回 null, 否則回 { key, idx }(key 為所給之鍵名、idx 為該鍵之根序); 兩者皆給(各自通過檢測後)拋錯
+let readAlign = (rd, nCoarse) => {
+    let F = readIndexMap(rd, 'firstIndex', nCoarse)
+    let L = readIndexMap(rd, 'lastIndex', nCoarse)
+    if (F !== null && L !== null) {
+        throw fail('opt.lastIndex', 'omitted when opt.firstIndex is given')
+    }
+    if (F !== null) {
+        return { key: 'firstIndex', idx: F }
+    }
+    if (L !== null) {
+        return { key: 'lastIndex', idx: L }
+    }
+    return null
+}
+
+
+export { readSegs, readAlign }

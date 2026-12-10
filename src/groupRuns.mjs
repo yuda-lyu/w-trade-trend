@@ -4,7 +4,7 @@ import { fail, readArr } from './core/check.mjs'
 /**
  * 連續相同之鍵分組
  *
- * 例如以各根之日期為鍵，得各日之第一根與根數(供trendStates、turningPoints之opt.firstIndex，與取各日之收盤；規則帳本S1)。
+ * 例如以各根之日期為鍵，得各日之第一根(first，供trendStates、turningPoints之opt.firstIndex)、各日之最後一根(last，供其opt.lastIndex，亦可取各日之收盤)與根數(規則帳本S1)。
  * 鍵須為字串或有限數，以===比較(數字1與字串'1'為不同之鍵，鍵不做數字字串之轉換)；只合併相鄰之相同鍵(序列須已依時間排序)。
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-groupRuns.test.mjs Github}

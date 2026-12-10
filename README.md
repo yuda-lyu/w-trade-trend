@@ -27,10 +27,10 @@ A method library for evaluating trends and turning points of price series: truth
 | --- | --- | --- |
 | trendSegments | y, avgLen, [opt], [opt.q], [opt.minSlope], [opt.minR2], [opt.minLen], [opt.lambda], [opt.debug], [opt.funLog] | 計算某尺度之分段線性真值趨勢(事後之標準答案) |
 | trendOf | y, scale, [opt] | 計算某尺度之分段線性真值趨勢(trendSegments之別名) |
-| trendStates | seg, [opt], [opt.firstIndex], [opt.n] | 計算各根之真值狀態 |
-| turningPoints | seg, [opt], [opt.firstIndex] | 計算六種轉折之位置 |
+| trendStates | seg, [opt], [opt.firstIndex], [opt.lastIndex], [opt.n] | 計算各根之真值狀態 |
+| turningPoints | seg, [opt], [opt.firstIndex], [opt.lastIndex] | 計算六種轉折之位置 |
 | eventFlags | n, positions | 事件位置轉為逐根旗標 |
-| turnTarget | seg, turn, horizon, [opt], [opt.firstIndex], [opt.n] | 計算某種轉折之目標(限定於其前一狀態之根) |
+| turnTarget | seg, turn, horizon, [opt], [opt.firstIndex], [opt.lastIndex], [opt.n] | 計算某種轉折之目標(限定於其前一狀態之根) |
 | groupRuns | keys | 連續相同之鍵分組 |
 | spread3 | values | 由一根之內之序列計算三種展開 |
 | spreadOhlc | open, high, low, close | 以開高低收計算三種展開 |
@@ -105,10 +105,13 @@ let W = WTradeTrend
 let { rollingRank, makeShifts, shiftAuc, familyMaxZ } = WStatistic
 
 //日線收盤之對數 ⇒ 真值趨勢(平均段長約 14 日) ⇒ 4 小時線各根之狀態與六種轉折之位置
-let g = W.groupRuns(dayKeys) //各根之日期 ⇒ 各日之第一根
+let g = W.groupRuns(dayKeys) //各根之日期 ⇒ 各日之第一根(first)、最後一根(last)
 let seg = W.trendSegments(logClose, 14, { q: 1, minSlope: Math.log(1.0005), minR2: 0.5 })
 let state = W.trendStates(seg, { firstIndex: g.first, n: dayKeys.length })
 let tp = W.turningPoints(seg, { firstIndex: g.first })
+//以各日之收盤為基準(轉折日之較早之根仍屬前一段): 改給各日之最後一根 g.last
+let stateAtClose = W.trendStates(seg, { lastIndex: g.last, n: dayKeys.length })
+let tpAtClose = W.turningPoints(seg, { lastIndex: g.last })
 
 //建軸: 開高低收之三種展開 × 四種型態(值、速度、加速度、轉向率)
 let rows = bars.map((b) => W.spreadOhlc(b.open, b.high, b.low, b.close))
@@ -136,7 +139,7 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 | 類 | 函數與常數 | 說明 |
 |---|---|---|
 | 真值趨勢(事後之標準答案) | `trendSegments(y, avgLen, opt)`、`trendOf`(別名)、`trendStates(seg, opt)`、`turningPoints(seg, opt)`、`eventFlags(n, positions)`、`turnTarget(seg, turn, horizon, opt)`、`TURN_TYPES` | 分段線性真值(切法由 w-statistic `segmentKnotsAvg`/`segmentKnots`/`regLinearSpline` 計算);各根之狀態;六種轉折(A1～A3、B1～B3);`turnTarget` 組合前述各函數與 `eventWithin`,回傳 `{ label, domain }`:label 只在當根狀態 = 該轉折之前一狀態且其後夠 H 根者為 0 / 1(其後 H 根內有該轉折),domain 為狀態可判且其後夠 H 根之根(1,其餘 `NaN`;供取可計之範圍,非 w-statistic 之 0 / 1 遮罩)。真值用到未來之資料,只作標準答案 |
-| 序列之輔助 | `groupRuns(keys)` | 連續相同之鍵分組(例:各日之第一根) |
+| 序列之輔助 | `groupRuns(keys)` | 連續相同之鍵分組(例:各日之第一根、最後一根) |
 | 建軸 | `spread3`、`spreadOhlc`、`spreadRecent`、`normValue`、`normMaxAbs`、`speed`、`accel`、`turnRate`、`spreadColumns`、`buildAxes`、`KINDS` | 三種展開 × 四種型態;只用當根及其以前 |
 | 雙段之變化率 | `twoSegmentRate(axes, opt)` | 後段與前段之各軸平均之歐氏距離 |
 | 目標 | `eventWithin(flags, horizon)`、`touchBalance(bars, horizon, opt)`、`touchFirst(bars, horizon, opt)` | 其後 H 根內有事件;其後之價格碰觸(計根數);其後先觸及上方(1)或下方(0)(看先後,與 `touchBalance` 同一 σ,兩者不得互代) |
@@ -153,7 +156,7 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 - **事件旗標、位置、時刻、段之結構**之元素無效即拋錯(帶索引;整數欄以 wsemi `iseint` 判定);收盤之有效數字須 > 0、方向須為 −1、0、1,否則拋錯。
 - **opt** 各鍵分兩類:
   - 調校值(`window`、`turnN`、`n`、`m`、`count`、`volWindow`、`q`、`minSlope`、`minR2`、`minLen`):給了而非預期者改用預設,`opt.debug` 為 `true` 時警告(交 `opt.funLog`,否則 `console.warn`)。
-  - 嚴格鍵(決定對齊、樣本集合、口徑、模式之 `firstIndex`、`n`〔`trendStates`;`turnTarget` 轉交此二鍵〕、`maxAge`、`signed`、`signedMid`、`labels`、`kinds`、`dirAxis`、`direction`、`lambda`、`seed`、`rng`〔`flipFlags`;二者擇一〕、`mu`〔`flipBars`〕):給了而無效即拋錯;有嚴格鍵之函數於 opt 給了而非一般物件時拋 `invalid opt: must be a readable object`,只有調校值之函數則視為未給;嚴格鍵先於調校值讀取。
+  - 嚴格鍵(決定對齊、樣本集合、口徑、模式之 `firstIndex`、`lastIndex`〔`trendStates`、`turningPoints`;二者擇一,同時給了即拋 `invalid opt.lastIndex: must be omitted when opt.firstIndex is given`(先於 `n` 之檢測);兩鍵皆未給而給 `n`(不論其值,含無效值)拋 `invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`;`lastIndex` 之長度、非負整數、嚴格遞增之規則同 `firstIndex`〕、`n`〔`trendStates`;`turnTarget` 轉交此三鍵〕、`maxAge`、`signed`、`signedMid`、`labels`、`kinds`、`dirAxis`、`direction`、`lambda`、`seed`、`rng`〔`flipFlags`;二者擇一〕、`mu`〔`flipBars`〕):給了而無效即拋錯;有嚴格鍵之函數於 opt 給了而非一般物件時拋 `invalid opt: must be a readable object`,只有調校值之函數則視為未給;嚴格鍵先於調校值讀取。
 - **例外**:`flipBars` 之價格欄(開高低收)不收缺值(重抽之路徑以前一根之收遞推,且反號時高低互換),元素須為有限正數,否則拋錯並帶索引;其成交量與主動買量依慣例:非有效數字為缺值、負值拒收。
 - **輸出**一律為一般陣列(缺值為 `NaN`;不含 −0)。
 - 數值計算:視窗之平均以 2 之冪縮放後以 simple-statistics 之 `sum`(經 w-statistic 之 `simpleStatistics`)補償加總;距離以最大絕對值縮放後補償加總;極大、極小之量級不溢位(平方量 `sse` 於原單位之限制見 `trendSegments` 之說明)。
@@ -168,7 +171,7 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 
 ### 一、流程:條件 ⇒ 分級 ⇒ 各級之機率
 
-1. **真值與目標**(用到未來之資料,只作標準答案):對日線收盤之對數 `y` 以 `trendSegments(y, S, opt)` 分段;各根之狀態 `trendStates`,轉折 `turningPoints`(較細之週期以各日第一根對位:`groupRuns` 之 `first` 給 `firstIndex`、`n` 為細週期之根數)。目標有三種:長 = 當下屬何種趨勢(狀態等於 1、−1 或 0);中 = 其後 H 根內有某種轉折(`turnTarget` 限定於前一狀態之根,或 `eventFlags` 加 `eventWithin`);短 = 其後 H 根內之價格碰觸(`touchBalance` 計根數,`touchFirst` 看先觸及哪一側)。真值依資料之終點而定(整段一起分段,資料延長後較早各根之標記亦可能改變):同一份分析之各段須用各自固定終點之資料分段,段末(至少最長之尺度)不評。
+1. **真值與目標**(用到未來之資料,只作標準答案):對日線收盤之對數 `y` 以 `trendSegments(y, S, opt)` 分段;各根之狀態 `trendStates`,轉折 `turningPoints`(較細之週期以各日第一根對位:`groupRuns` 之 `first` 給 `firstIndex`、`n` 為細週期之根數;以 `firstIndex` 對位時轉折日之細根全被標為新段、轉折落在轉折日之第一根,以收盤為基準者改以 `groupRuns` 之 `last` 給 `lastIndex`,轉折日之最後一根起才為新段、轉折落在轉折日之最後一根,二者擇一)。目標有三種:長 = 當下屬何種趨勢(狀態等於 1、−1 或 0);中 = 其後 H 根內有某種轉折(`turnTarget` 限定於前一狀態之根,或 `eventFlags` 加 `eventWithin`);短 = 其後 H 根內之價格碰觸(`touchBalance` 計根數,`touchFirst` 看先觸及哪一側)。真值依資料之終點而定(整段一起分段,資料延長後較早各根之標記亦可能改變):同一份分析之各段須用各自固定終點之資料分段,段末(至少最長之尺度)不評。
 2. **簡單基準必比**:新量須在簡單基準之外另有區隔才稱有增量。基準為近 S 期報酬(`baseReturn`)與收盤對 S 期均線(`baseMaRatio`);目標為「無趨勢」者改用以零為中心之 `baseReturnFlat`、`baseMaFlat`(以序列自身之中位折疊之基準於持續之漲勢中失準)。
 3. **位階**:任何量用於比較前,一律換成「自身、同日內相位、前 W 日」之滾動位階(w-statistic `rollingRank`,`window` 為 W、`phase` 為日內相位,同值預設取半),不用全樣本之分位。
 4. **條件與分級**:條件以位階之門檻或四等分表達:`gradeQuantile(rank, 4)`(四等分之級),或「位階 >= / <= 門檻」之條件之符合數 `gradeCount`,多條件之交集 `gradeCell`。
@@ -310,7 +313,7 @@ let cov = await wdt.calcRangeCover(bars, 'Close', { kp: { '14day': 14 } })
 
 ### 三、換標的或換真值時要重驗之項目(檢查清單)
 
-- [ ] 真值之標註:`trendSegments` 之尺度 S、`q`、`minSlope`、`minR2` 是否沿用?換了者,目標(漲勢、跌勢、無趨勢、轉折)全部重新標記,條件與基準須全部重驗;日界、週期與 `firstIndex` 之對位是否仍正確(各日之根數、缺根)。
+- [ ] 真值之標註:`trendSegments` 之尺度 S、`q`、`minSlope`、`minR2` 是否沿用?換了者,目標(漲勢、跌勢、無趨勢、轉折)全部重新標記,條件與基準須全部重驗;日界、週期與 `firstIndex`(或 `lastIndex`)之對位是否仍正確(各日之根數、缺根)。
 - [ ] 真值之終點:各段之真值是否由各自固定終點之資料分段、段末是否捨去(至少最長尺度加緩衝);新增資料後較早各根之標記可能改變,不得拿舊之機率直接配新之標記。
 - [ ] 標的:市場、資產類別、流動性、交易時段(24 小時或有休市)是否相同?日內相位(每日根數)與位階之窗長是否仍合用?確認段是否含未參與設計之標的?標的之間之相關是否使有效樣本遠少於標的數?
 - [ ] 週期與期別:同一量在不同週期之窗長是否等價(例:4 小時線 42 根與日線 7 根皆為 7 日,但雜訊不同);兩者不直接比較分數。
@@ -333,6 +336,10 @@ let cov = await wdt.calcRangeCover(bars, 'Close', { kp: { '14day': 14 } })
 ### 入口不再有 default 匯出
 
 `w-trade-trend/src/WTradeTrend.mjs` 只有具名匯出。以原始碼路徑取用整組者改 `import * as W from 'w-trade-trend/src/WTradeTrend.mjs'`(命名空間物件,不可擴充、不可改寫);以套件名 `import WTradeTrend from 'w-trade-trend'`(UMD)取得整組之寫法不變,惟該物件不再含 `default` 鍵。
+
+### `opt.n` 單獨給之訊息指出兩個對位鍵
+
+新增 `opt.lastIndex`(與 `opt.firstIndex` 擇一)後,`trendStates`(與轉交之 `turnTarget`)於兩鍵皆未給而給了 `opt.n` 時,不論 `n` 之值一律拋 `invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`。前一版之訊息依 `n` 之值而異:`n` 為正整數時為 `invalid opt.n: must be given only together with opt.firstIndex`,`n` 無效時(如 `{ n: 0 }`、`{ n: 'x' }`)為 `invalid opt.n: must be a positive integer greater than the last element of opt.firstIndex`;兩者皆改為上述一則,以訊息字串比對者須隨升版調整。其餘輸入(含只給 `firstIndex` 者)之輸出與訊息不變。
 
 ## Documentation
 To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-trade-trend/global.html).

@@ -104,6 +104,11 @@ describe('unit-api', function() {
             [() => NAMED.touchBalance(BARS, 1, { direction: SECRET }), 'invalid opt.direction: must be an array'],
             [() => NAMED.trendSegments(Y40, 7, { lambda: SECRET }), 'invalid opt.lambda: must be a non-negative number'],
             [() => NAMED.turnTarget(SEG3, 'B3', 1, { firstIndex: SECRET }), 'invalid opt.firstIndex: must be an array'],
+            [() => NAMED.trendStates(SEG3, { lastIndex: SECRET }), 'invalid opt.lastIndex: must be an array'],
+            [() => NAMED.trendStates(SEG3, { lastIndex: [1, 2, 3, 4, 5, 6, 7, 8, 9], n: SECRET }), 'invalid opt.n: must be a positive integer greater than the last element of opt.lastIndex'],
+            [() => NAMED.trendStates(SEG3, { n: SECRET }), 'invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex'],
+            [() => NAMED.turningPoints(SEG3, { lastIndex: SECRET }), 'invalid opt.lastIndex: must be an array'],
+            [() => NAMED.turnTarget(SEG3, 'B3', 1, { lastIndex: SECRET }), 'invalid opt.lastIndex: must be an array'],
             [() => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], { mu: SECRET }), 'invalid opt.mu: must be a finite number'],
             [() => NAMED.flipFlags(3, { seed: SECRET }), 'invalid opt.seed: must be an integer from 0 to 4294967295'],
             [() => NAMED.flipFlags(3, { rng: SECRET }), 'invalid opt.rng: must be a function'],
@@ -120,6 +125,10 @@ describe('unit-api', function() {
         let o2 = {}
         Object.defineProperty(o2, 'direction', { get: thrower, enumerable: true })
         throwsMsg(assert, () => NAMED.touchBalance(BARS, 1, o2), 'invalid opt.direction: must be an array of -1, 0, 1 or missing values with the same length as bars', SECRET)
+        let o4 = {}
+        Object.defineProperty(o4, 'lastIndex', { get: thrower, enumerable: true })
+        throwsMsg(assert, () => NAMED.trendStates(SEG3, o4), 'invalid opt.lastIndex: must be an array of non-negative integers', SECRET)
+        throwsMsg(assert, () => NAMED.turnTarget(SEG3, 'B3', 1, o4), 'invalid opt.lastIndex: must be an array of non-negative integers', SECRET)
         //調校值之存取器拋錯: 取預設
         let o3 = {}
         Object.defineProperty(o3, 'window', { get: thrower, enumerable: true })

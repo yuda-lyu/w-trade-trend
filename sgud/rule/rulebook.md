@@ -24,7 +24,7 @@
 ### M3 真值趨勢與轉折(標準答案;用到未來)
 
 1. 多時間尺度之真值趨勢(T1):對對數收盤分段,每段為漲勢、跌勢或無趨勢.真值趨勢用到整段資料,資料延長後較早各根之標記亦可能改變 —— 同一份分析內須用同一終點之資料.
-2. **六種轉折**(T3):A1 無趨勢→漲、A2 跌→漲、A3 跌→無趨勢;B1 無趨勢→跌、B2 漲→跌、B3 漲→無趨勢;以後段之起始日為轉折日,較細之週期取該日之第一根.
+2. **六種轉折**(T3):A1 無趨勢→漲、A2 跌→漲、A3 跌→無趨勢;B1 無趨勢→跌、B2 漲→跌、B3 漲→無趨勢;以後段之起始日為轉折日,較細之週期取該日之第一根(`opt.firstIndex`);以粗週期之收盤為基準者取該日之最後一根(`opt.lastIndex`;二者擇一,見 T2、T3).
 3. **各種轉折各自為目標,不混看**.
 4. 名稱:「起漲點 / 起跌點」只指真值轉折;由條件即時篩出者稱「事件」.
 5. 每根另有**當下之真值狀態**(T2).
@@ -63,10 +63,10 @@
 ## 二、軸(輸入空間)
 
 - **數值序列**:陣列 / 型別陣列(`BigInt64Array`之元素為 BigInt ⇒ 缺值)/ 稀疏陣列(空位 ⇒ 缺值)/ 含缺值(`NaN`、`null`、`undefined`、標記字串、`±Infinity`、布林、物件 ⇒ 一律 `NaN`)/ 數字字串(轉換;前後空白、科學記號可;`'1e400'`、`'1e-400'`、`'0x10'` ⇒ 缺值;`'-0'` ⇒ 0)/ 長度 0、1、視窗不足、足夠;已撤銷之 Proxy、存取器拋錯、Proxy 回傳異常之`length`(非數字、負數、小數、超過 2^32 − 1)(固定訊息).
-- **結構類序列**(旗標、位置、時刻、段、`firstIndex`):元素無效即拋錯(帶索引);整數欄以 wsemi `iseint`判定(轉換有精度遺失之數字字串如`'1.00000000000000001'`、`'9007199254740993'`不算整數);索引與長度限於陣列可有之範圍.
+- **結構類序列**(旗標、位置、時刻、段、`firstIndex`、`lastIndex`):元素無效即拋錯(帶索引);整數欄以 wsemi `iseint`判定(轉換有精度遺失之數字字串如`'1.00000000000000001'`、`'9007199254740993'`不算整數);索引與長度限於陣列可有之範圍.
 - **值域類序列**(收盤 > 0、方向 −1/0/1、機率 [0, 1]):缺值為 `NaN`;有效數字而超出值域即拋錯.
 - **鍵序列**(`groupRuns`):字串或有限數;以`===`比較(`1`與`'1'`不同、`+0`與`−0`相同);只合併相鄰者;空陣列.
-- **巢狀與跨欄之約束**:跨欄等長(`bars`之三欄、`axes[i]`、`columns[i].values`、`srcTimes`/`srcValues`、`firstIndex`與粗點數);跨欄數值(高 ≥ 低、`n` > `firstIndex`之末值、`n`須與`firstIndex`並給、段之連續);陣列內唯一與列舉(欄名、段名、`labels`、`kinds`、`HORIZON_KINDS`、`USES`);凍結與其後改寫原輸入之隔離(`makeEntry`含`overlaps[i]`).
+- **巢狀與跨欄之約束**:跨欄等長(`bars`之三欄、`axes[i]`、`columns[i].values`、`srcTimes`/`srcValues`、`firstIndex`或`lastIndex`與粗點數);跨欄數值(高 ≥ 低、`n` > `firstIndex`或`lastIndex`之末值、`n`須與`firstIndex`或`lastIndex`並給、二者不得同時給、段之連續);陣列內唯一與列舉(欄名、段名、`labels`、`kinds`、`HORIZON_KINDS`、`USES`);凍結與其後改寫原輸入之隔離(`makeEntry`含`overlaps[i]`).
 - **選填欄之未給**:`undefined`與`null`皆為未給(`code`、`use`、`overlaps`、`limits`、`corrected`、`columns[i].signed`、opt 之各鍵);機率類(`prob`、`base`、`coverage`)可缺值,`overlaps[i].share`不可.
 - **參數**:未給(`undefined`、`null`)/ 合法 / 數字字串 / 型別錯 / 範圍外 / 讀取即拋錯之存取器;`opt`本身:未給 / 一般物件 / 陣列、Map、函數、原始值、已撤銷之 Proxy.
 - **界**:恰在門檻(含等號:|slope| = minSlope、r2 = minR2、chg = q × sres、觸及之界、`maxAge`)/ 數學上相等而浮點差 1 ulp / 段之首尾 / 其後不足 H 根 / 變異為 0 / 0 < σ < 機器精度 ÷ 2.
@@ -97,14 +97,15 @@
 - 陣列先逐元素讀取並複製(每元素只讀一次),其後只用副本.
 - 數值序列之非有效數字為缺值`NaN`、保留位置(主控裁示 B);事件旗標、位置、時刻、段之結構之元素無效即拋錯;值域類序列之有效數字超出值域即拋錯.
 - **有界之例外**(唯一):`flipBars`之價格欄(`open`、`high`、`low`、`close`)之缺值**拒收**(帶索引);理由與界線見 R2.其`volume`、`takerBuy`不在例外內(值域類:缺值`NaN`、負值拒收).
-- **opt 逐鍵分類**(dspec K3、V4、§11;審計 F6;盤點`rg -n "rd\.(strict|int|strictInt)\(|optNum\(rd|strictNum\(rd|strictBool\(rd|strictArr\(rd" src`,站點全集 32 列:調校值 16、嚴格鍵 13〔`firstIndex`一處供兩函數,計 14 個函數之鍵;`turnTarget`轉交`firstIndex`、`n`,不另讀〕、`src/core/check.mjs`之讀取函數本身 3):
+- **opt 逐鍵分類**(dspec K3、V4、§11;審計 F6;盤點`rg -n "rd\.(strict|int|strictInt)\(|optNum\(rd|strictNum\(rd|strictBool\(rd|strictArr\(rd" src`,站點全集 32 列:調校值 16、嚴格鍵 13〔`firstIndex`、`lastIndex`共用一處(`src/core/segs.mjs`之`readIndexMap`,鍵名為參數),各供兩函數,計 16 個函數之鍵;`turnTarget`轉交`firstIndex`、`lastIndex`、`n`,不另讀〕、`src/core/check.mjs`之讀取函數本身 3):
 
 | 類 | 鍵(函數) | 處置 |
 |---|---|---|
 | 調校值(16 站;視窗長度、段長與門檻) | `window`(normValue、normMaxAbs、speed、accel、buildAxes)、`turnN`(buildAxes)、`n`(turnRate)、`n`、`m`(twoSegmentRate)、`count`(spreadRecent)、`volWindow`(touchBalance、touchFirst)、`q`、`minSlope`、`minR2`、`minLen`(trendSegments、trendOf) | 給了而非預期改用預設;`opt.debug === true` 時經`opt.funLog`(否則`console.warn`)警告,不含值.**門檻類(q、minSlope、minR2)歸調校值之界線**:其值改變標準答案之鬆緊而不改變其定義與模式(審計 F6 之分類;外審 2026-12-03 提請明記) |
-| 嚴格鍵(13 站、14 個函數之鍵;對齊、樣本集合、口徑、模式、可重現性) | `seed`、`rng`(flipFlags;可重現性)、`firstIndex`(trendStates、turningPoints、turnTarget〔轉交〕;對齊)、`n`(trendStates、turnTarget〔轉交〕;對齊)、`mu`(flipBars;鏡射之中心,口徑)、`maxAge`(spreadRecent;樣本集合)、`signed`(normValue;口徑)、`signedMid`、`labels`(spreadColumns;口徑、名稱)、`kinds`(buildAxes;輸出之軸)、`dirAxis`(twoSegmentRate;口徑)、`direction`(touchBalance;口徑)、`lambda`(trendSegments、trendOf;給了即改以固定懲罰分段,為模式與對照之口徑——給了而無效若靜默退回以 avgLen 求懲罰,對照序列即與實際序列不可比;外審 2026-12-03 指出後改) | 給了而無效即拋錯;函數有嚴格鍵者 opt 給了而非一般物件拋`invalid opt: must be a readable object`;只有調校值之函數(normMaxAbs、speed、accel、turnRate)視為未給.**有嚴格鍵與調校值之函數先讀嚴格鍵**(拋錯前不發調校值之警告;外審 F10) |
+| 嚴格鍵(13 站、16 個函數之鍵;對齊、樣本集合、口徑、模式、可重現性) | `seed`、`rng`(flipFlags;可重現性)、`firstIndex`(trendStates、turningPoints、turnTarget〔轉交〕;對齊,對映到粗點之第一根)、`lastIndex`(trendStates、turningPoints、turnTarget〔轉交〕;對齊,對映到粗點之最後一根;與`firstIndex`擇一,同時給了拋`invalid opt.lastIndex: must be omitted when opt.firstIndex is given`〔固定訊息、不含值;兩鍵各自通過檢測後才判,先於`n`之檢測;描述詞沿用本套件 R1 之擇一句式,wsemi 詞彙表 R-MSG-V19-01 無跨鍵之詞〕)、`n`(trendStates、turnTarget〔轉交〕;對齊;給`firstIndex`或`lastIndex`時必給且須大於其末值;兩者皆未給時不得給,給了〔不論其值,含無效值與讀取拋錯;只有`undefined`、`null`為未給;不檢`n`之值〕拋`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`)、`mu`(flipBars;鏡射之中心,口徑)、`maxAge`(spreadRecent;樣本集合)、`signed`(normValue;口徑)、`signedMid`、`labels`(spreadColumns;口徑、名稱)、`kinds`(buildAxes;輸出之軸)、`dirAxis`(twoSegmentRate;口徑)、`direction`(touchBalance;口徑)、`lambda`(trendSegments、trendOf;給了即改以固定懲罰分段,為模式與對照之口徑——給了而無效若靜默退回以 avgLen 求懲罰,對照序列即與實際序列不可比;外審 2026-12-03 指出後改) | 給了而無效即拋錯;函數有嚴格鍵者 opt 給了而非一般物件拋`invalid opt: must be a readable object`;只有調校值之函數(normMaxAbs、speed、accel、turnRate)視為未給.**有嚴格鍵與調校值之函數先讀嚴格鍵**(拋錯前不發調校值之警告;外審 F10) |
 | 共用鍵(全部收 opt 之 18 函數;wsemi `getOptReader`) | `debug`(恰為`true`才生效,其餘視為`false`)、`funLog`(函數;`debug`為`true`時才讀,非函數則`console.warn`) | 不拋錯;JSDoc 記於有調校值之函數 |
 
+- **dspec §11 之 K3 例外**:`firstIndex`、`lastIndex`(trendStates、turningPoints、turnTarget〔轉交〕)與`n`(trendStates、turnTarget〔轉交〕;turningPoints 不讀)屬「決定資料口徑」之類別(粗週期之結果對映到細週期之何根,改變標準答案之時點),故為給了而無效即拒之嚴格鍵;dspec 以類別定此例外、不逐鍵登記(主控 2026-12-10 裁示,Gitea #327).
 - 測試:`unit-api` C1a ~ C1d;各檔之檢測案.
 
 ### C2 因果(特徵類函數)
@@ -135,14 +136,17 @@
 ### T2 `trendStates`、T3 `turningPoints`、`TURN_TYPES`;G1 `eventFlags`
 
 - T2:各點之狀態 = 所屬段之方向;轉折點歸其後之一段;對映(`opt.firstIndex`、`opt.n`)時第一根之前為`NaN`.
+- T2(`lastIndex`):對映到粗點之最後一根(`opt.lastIndex`、`opt.n`):第 q 段涵蓋細週期之第`lastIndex[segs[q].a]`根至下一段之`lastIndex`之前一根(最後一段至第 n − 1 根);第一個粗點之最後一根之前之根為`NaN`.語意:各根之狀態 = 其時已收盤之最後一個粗點所屬段之方向,轉折日之較早之根(其收盤尚未定案)屬前一段.與`firstIndex`之對映僅在「第一個粗點之日之最後一根之前」與「方向異於前一粗點之各粗點之日之最後一根之前」之根不同.
 - T3:相鄰兩段方向不同者以後一段之起點為轉折點,歸入六種;對映時取轉折日之第一根.
+- T3(`lastIndex`):對映到`lastIndex`時取轉折日之最後一根(六種轉折之歸類不隨對映而變).
+- `firstIndex`與`lastIndex`擇一:同時給了拋`invalid opt.lastIndex: must be omitted when opt.firstIndex is given`(先於`n`之檢測);兩鍵之檢測相同(非負整數、嚴格遞增、長度 = 粗點數 = 最後一段之 b + 1;讀取共用`src/core/segs.mjs`之`readIndexMap`、擇一在`readAlign`);兩鍵皆未給而給`n`(不論其值,含無效值與讀取拋錯;以`rd.status('n')`判給否,不檢其值)拋`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`.未給`lastIndex`時之輸出與前一版逐位相同,錯誤訊息只有上一句之一則改變(前一版依`n`之值分兩則,見〈五〉).`groupRuns`之`last`可直接給`lastIndex`;演算法與`firstIndex`相同(以`last`給前一版之`firstIndex`得逐位相同之輸出),差在陣列之語意.
 - 只讀 segs 之 a、b、dir(不要求 sse;原型以 sse 擋未檢之分段,現已無此需要).
 - G1:位置轉為 0 / 1 旗標;位置可重複;超出範圍拒收(帶索引).
-- 測試:`unit-trendStates`.
+- 測試:`unit-trendStates`(T2e ~ T2h、T3f ~ T3i 為`lastIndex`:手算、30 組隨機對獨立參考解、檢測與不洩值、與`firstIndex`之擇一).
 
 ### S1 `groupRuns`
 
-- 只合併相鄰之相同鍵(以`===`比較;鍵不做數字字串之轉換);鍵為字串或有限數,否則拋錯(帶索引).測試:`unit-groupRuns`.
+- 只合併相鄰之相同鍵(以`===`比較;鍵不做數字字串之轉換);鍵為字串或有限數,否則拋錯(帶索引).輸出之`first`供`opt.firstIndex`、`last`供`opt.lastIndex`(T2、T3;僅說明,行為不變).測試:`unit-groupRuns`.
 
 ### X1 ~ X4 建軸
 
@@ -174,11 +178,11 @@
 
 ### G5 `turnTarget(seg, turn, horizon, opt)`(轉折目標限定前一狀態)
 
-- `turn`為`TURN_TYPES`之鍵(A1 ~ B3;`===`比對,其餘拋`invalid turn: must be one of A1, A2, A3, B1, B2, B3`);**組合`trendStates`、`turningPoints`、`eventFlags`、`eventWithin`與`TURN_TYPES`(以`from`取前一狀態),不重寫其中任何一個**;opt 原樣交給`trendStates`、`turningPoints`(嚴格鍵`firstIndex`、`n`由其檢測).
+- `turn`為`TURN_TYPES`之鍵(A1 ~ B3;`===`比對,其餘拋`invalid turn: must be one of A1, A2, A3, B1, B2, B3`);**組合`trendStates`、`turningPoints`、`eventFlags`、`eventWithin`與`TURN_TYPES`(以`from`取前一狀態),不重寫其中任何一個**;opt 原樣交給`trendStates`、`turningPoints`(嚴格鍵`firstIndex`、`lastIndex`、`n`由其檢測;給`lastIndex`時狀態與轉折皆對映到粗點之最後一根,`firstIndex`與`lastIndex`同時給了即拒).
 - `label[i]` = 當根之狀態 = `from` 且`eventWithin`有值者為 0 / 1(其後 1 ~ H 根內有該轉折為 1),其餘`NaN`;`domain[i]` = 狀態可判(非`NaN`)且`eventWithin`有值者 1,其餘`NaN`(**不隨前一狀態之限定而縮小**,為該序列自身可計之範圍〔起點依其對映〕;`domain`為取範圍 [lo, hi) 之依據,不是 w-statistic 之`mask`——`mask`之元素須為 0 / 1).
 - 為何限定前一狀態:樣本之選擇(M5 之 7)——不限定時,區隔力多來自辨認「當下屬何種趨勢」而非轉折之預兆.其後 H 根內狀態可能先轉為`from`再發生該轉折,當根狀態不是`from`者仍不計入.
 - **同類函數之現有落點查核**:本函數為既有函數之組合,同類之目標函數 G2、G3 皆在本套件;w-statistic 無真值趨勢或轉折類函數.**外部套件**:無數值計算.
-- 測試:`unit-turnTarget` G5a ~ G5e(手算之例〔含對映〕、六種轉折 × H × 對映與否對組合與獨立參考解逐位相同、label 之限定與 domain 之範圍、輸入之檢測、輸出形狀與輸入不被改動).
+- 測試:`unit-turnTarget` G5a ~ G5h(手算之例〔含對映〕、六種轉折 × H × 對映與否對組合與獨立參考解逐位相同、label 之限定與 domain 之範圍、輸入之檢測、輸出形狀與輸入不被改動;G5f ~ G5h 為`lastIndex`:手算、對組合與獨立參考解、檢測).
 
 ### B1 `baseReturn`、B2 `baseMaRatio`
 
@@ -248,3 +252,8 @@
 - `trendStates`/`turningPoints`不再要求 segs 之 sse.
 - `trendSegments`:輸入受檢測、缺值不計入、常數與相對 1e-12 以下之變動為無趨勢、segs 增`n`;`trendOf`為其別名.
 - `spreadOhlc`拒高 < 低;`touchBalance`之 σ 逐窗平均.
+
+### 對映到粗點之最後一根(2026-12-10,Gitea #327)
+
+- 相容之新增:`trendStates`、`turningPoints`、`turnTarget`新增嚴格鍵`opt.lastIndex`(對映到粗點之最後一根;與`opt.firstIndex`擇一):未給時(含只給`firstIndex`者)之輸出與前一版逐位相同;`opt.n`之訊息於給了`lastIndex`時指`opt.lastIndex`之末值.
+- 破壞性(訊息):兩鍵皆未給而給`opt.n`時,不論`n`之值一律拋`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`.前一版依`n`之值分兩則:正整數者`invalid opt.n: must be given only together with opt.firstIndex`、無效者(如`{ n: 0 }`、`{ n: 'x' }`)`invalid opt.n: must be a positive integer greater than the last element of opt.firstIndex`(主控裁示,tt327 與 tt327b;未給任何對位鍵時指出缺鍵比指出`n`之值更直接;專案原則 14 不做舊版相容,訊息正確優先);README〈Breaking changes〉同記.測試:T2d(`n`之 15 種值〔有效、無效〕各兩種寫法、讀取拋錯之存取器、未給之三種寫法)、G5d、C1b.

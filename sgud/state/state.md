@@ -4,7 +4,7 @@
 
 ## 版本與最近驗證
 
-- `package.json` version 1.0.7(已發布,含 #305、#306 之條件文件增修;下一版由發布流程升).相依:wsemi ^1.9.104(`flipFlags`之亂數源須為修正後之 MT19937,下限之理由見帳本 R1)、w-statistic ^1.0.100;devDependencies:w-package-tools ^1.1.35.不相依 w-data-trade(README 之條件實例引用其函數).匯出 34 個.
+- `package.json` version 1.0.18(版控 HEAD 之版號;版號由發布流程升,本套件之工作不自改).下列「未發布」之 #307 文件增修(2026-12-05 提交)與建置入口(2026-12-08 提交)皆已提交於 1.0.18 以前之版號、其後由發布流程升版至 1.0.18,是否已發布至套件庫本輪未查(不連網);2026-12-10 之 #327(含 tt327b)為 1.0.18 之後之工作樹改動,未提交、未發布.相依:wsemi ^1.9.104(`flipFlags`之亂數源須為修正後之 MT19937,下限之理由見帳本 R1)、w-statistic ^1.0.100;devDependencies:w-package-tools ^1.1.35.不相依 w-data-trade(README 之條件實例引用其函數).匯出 34 個.
 - 已發布之文件現況(Gitea #305、#306):README〈條件之判定與分級〉〈二、已檢定之條件〉之長期之條件 8 條、短期之條件 9～13(全節 13 條;長期之無趨勢者 2～8)、「同一目標之多個條件與估計器之選用」一段與成交量權重之注意事項;條件 2 載殘差之算法(含當根之近 180 日、成對原值、任一對無效即無值),條件 5 指名最接近之既有指標(w-data-trade `calcBbpb` 之 6 日 `BBwidth`),〈並列比較之做法〉載事先寫定之並列說明規則(只決定並列、不改選用).
 - 未發布之文件增修(Gitea #307):條件 2 之殘差於序列起始處窗未滿者無值;條件 5 之分層為兩量各自分層(非交叉分層);並列說明規則之標準差 = 被選定之單一者於其落後之段之對照分佈之標準差(寫明此取法為看過結果後所定、規則本身事先寫定;日線 14 日之並列與否不隨取法而變);日線 7 日之並列說明規則未觸發.
 - 最近驗證(2026-12-05,文件):`npm test` 136 passing、0 pending、0 failing;節內兩段範例碼以合成資料實跑可執行(#306 時);節內之量之文字定義與 w-data-trade 1.0.92 逐值相同、輸入檢核與預設週期表相符(#306 時);`calcBbpb` 之 6 日 `BBwidth` 之週期表(日線`opt.intervalSec: 86400`之`6day`)與欄名相符(#306 時);殘差之算法照文字實作與另一解法相符(#306 時),其起始處之邊界以合成資料實跑:日線窗 180 根者前 179 個有效配對無值、第 180 個起有值,4 小時線窗 1080 根者第 1080 個起有值.
@@ -12,18 +12,22 @@
 
 - 未發布(2026-12-08,建置入口):入口 `src/WTradeTrend.mjs` 只有具名匯出(34 個),已無 `export default`(帳本 A1;對應 w-package-tools R29);以原始碼路徑取整組者改 `import * as`,以套件名取用不變;`dist/` 由發布流程重建.本次 `npm test` 136 passing、0 pending、0 failing.
 
+- 未發布(2026-12-10,Gitea #327,對映到粗點之最後一根):`trendStates`、`turningPoints`、`turnTarget`新增嚴格鍵`opt.lastIndex`(與`opt.firstIndex`擇一,同給即拒且先於`n`之檢測;`groupRuns`之`last`可直接給;帳本 T2、T3、G5、opt 逐鍵分類).未給`lastIndex`時之輸出與前一版逐位相同;錯誤訊息只有「兩鍵皆未給而給`n`」一處改變:不論`n`之值(含無效值、讀取拋錯)一律為`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`(前一版依`n`之值分兩則;破壞性,README〈Breaking changes〉;不論其值之部分為 tt327b 主控裁示).tt327 之驗證:`npm test` 144 passing、0 pending、0 failing(15 檔;新增 8 案、改動 3 案;連跑 2 次皆同;發布包解開之目錄另跑 1 次同);新增與改動之 11 案放入修前之 src 全數轉紅、同 3 檔其餘 16 案仍綠;變異(本輪改動之行)89 項殺死 85 項,存活 4 項中 3 項補案後殺死、1 項為等價(倒數第二段多填之根隨即被最後一段覆寫;4.8 萬案對拍 0 差異,對照變異 4.2 萬案差異);等價實證`lastIndex: last`與`firstIndex: last`(修前與修後)4.2 萬案逐位相同(含 NaN、±0),`firstIndex: first`與`lastIndex: last`於 3000 組之 2874 組不同;未給`lastIndex`之修前修後對拍 8.4 萬案 0 差異、錯誤語料 60 案只有上述一則訊息不同,對拍工具以 7 項變異自驗;eslint 改動之 8 檔 0 錯;`dist/`、`docs/`由發布流程重建.
+
+- 最近驗證(2026-12-10,tt327b;兩鍵皆未給而給`n`不論其值先報只能同給):`npm test` 144 passing、0 pending、0 failing(15 檔;連跑 2 次皆同;案數不變,T2d、G5d、C1b 增斷言);T2d、G5d、C1b 三案放入本輪修前之 src 全數轉紅、同 3 檔其餘 24 案仍綠;變異(本輪改動之行)27 項殺死 23 項,存活 4 項(對位鍵已給之分支之`n`之下限與預設值)為等價(3 萬案對拍 0 差異,負對照 2 項得差異);另以自訂變異驗「判給否」之 4 種錯寫(改判`=== 'given'`、改以快照之值或真假值、回到修前次序)全數被殺;修前修後對拍 3 萬案:有給`firstIndex`或`lastIndex`(含同給)者、`n`未給者、`n`為有效值者皆 0 差異,只有「兩鍵皆未給而`n`無效」一類之訊息改變;eslint 改動之 4 檔 0 錯.
+
 ## 功能現況
 
 | 功能 | 函數 | 帳本 | 測試檔 | 現況 |
 |---|---|---|---|---|
 | 真值趨勢 | `trendSegments`、`trendOf`(別名) | T1 | `unit-trendSegments` | 完成(切法經 w-statistic;F15;缺值;極端量級) |
-| 狀態與轉折 | `trendStates`、`turningPoints`、`TURN_TYPES`、`eventFlags` | T2、T3、G1 | `unit-trendStates` | 完成 |
+| 狀態與轉折 | `trendStates`、`turningPoints`、`TURN_TYPES`、`eventFlags` | T2、T3、G1 | `unit-trendStates` | 完成(對映有`opt.firstIndex`〔各粗點之第一根〕與`opt.lastIndex`〔各粗點之最後一根,以收盤為基準者用;二者擇一〕) |
 | 序列之輔助 | `groupRuns` | S1 | `unit-groupRuns` | 完成 |
 | 建軸 | `spread3`、`spreadOhlc`、`spreadRecent`、`normValue`、`normMaxAbs`、`speed`、`accel`、`turnRate`、`spreadColumns`、`buildAxes`、`KINDS` | X1 ~ X4、C3 | `unit-axes` | 完成(F21③;極端量級) |
 | 雙段之變化率 | `twoSegmentRate` | F3、C3 | `unit-twoSegmentRate` | 完成 |
 | 目標 | `eventWithin`、`touchBalance` | G2、G3 | `unit-target` | 完成(F21②;bars 檢測與 σ 在共用核心`src/core/bars.mjs`) |
 | 目標(先觸及) | `touchFirst` | G4 | `unit-touchFirst` | 完成(σ 與`touchBalance`同源;兩者目標不同,不得互代) |
-| 轉折目標(限定前一狀態) | `turnTarget` | G5 | `unit-turnTarget` | 完成(只組合既有函數) |
+| 轉折目標(限定前一狀態) | `turnTarget` | G5 | `unit-turnTarget` | 完成(只組合既有函數;opt 含`lastIndex`原樣轉交) |
 | 簡單基準 | `baseReturn`、`baseMaRatio` | B1、B2 | `unit-baseline` | 完成 |
 | 簡單基準(無趨勢之目標;以零為中心) | `baseReturnFlat`、`baseMaFlat` | B3、C2、C3 | `unit-baseFlat` | 完成(單一來源:B1、B2 之輸出經 −\|log1p\|;比值極小時精度下降,見 B3) |
 | 條件目錄 | `stabilityLevel`、`makeEntry`、`LEVELS`、`HORIZON_KINDS`、`USES` | K1、K2 | `unit-catalog` | 完成(F5、F17②) |

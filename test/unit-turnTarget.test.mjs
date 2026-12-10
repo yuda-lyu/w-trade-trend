@@ -16,6 +16,8 @@ let OPT_T = { q: 1, minSlope: Math.log(1.0005), minR2: 0.5 }
 //手造之分段: 9 個粗點, 三段 1、0、−1(段界 3、5); 各粗點之第一根
 let SEG3 = { segs: [{ a: 0, b: 3, dir: 1 }, { a: 3, b: 5, dir: 0 }, { a: 5, b: 8, dir: -1 }] }
 let F9 = [2, 5, 8, 11, 13, 17, 20, 24, 27]
+//同一組日界之各粗點之最後一根(細週期共 30 根)
+let L9 = [4, 7, 10, 12, 16, 19, 23, 26, 29]
 let KEYS = TURN_TYPES.map((t) => t.key)
 
 
@@ -176,7 +178,10 @@ describe('unit-turnTarget', function() {
         //opt(嚴格鍵 firstIndex、n 由 trendStates、turningPoints 檢測)
         throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, []), 'invalid opt: must be a readable object')
         throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { firstIndex: F9 }), 'invalid opt.n: must be a positive integer greater than the last element of opt.firstIndex')
-        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { n: 30 }), 'invalid opt.n: must be given only together with opt.firstIndex')
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { n: 30 }), 'invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex')
+        //兩鍵皆未給而 n 之值無效: 亦先報只能與對位鍵同給(主控裁示 tt327b; 經 trendStates)
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { n: 0 }), 'invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex')
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { n: 'S3CRET' }), 'invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex', 'S3CRET')
         throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { firstIndex: 'S3CRET', n: 30 }), 'invalid opt.firstIndex: must be an array', 'S3CRET')
         //未給(undefined、null)為不對映
         assert.deepStrictEqual(turnTarget(SEG3, 'B3', 2, null), turnTarget(SEG3, 'B3', 2))
@@ -200,6 +205,78 @@ describe('unit-turnTarget', function() {
             }
         }
         assert.strictEqual(JSON.stringify(seg), keep)
+        assert.strictEqual(JSON.stringify(o), keepO)
+    })
+
+    it('G5f lastIndex 手算之例: B3(漲 → 無趨勢)H = 3 與 B1, 對映到細週期之最後一根(轉折日之較早之根屬前一狀態); 與 firstIndex 之標記不同', function() {
+        //規格: opt 原樣交給 trendStates、turningPoints; 給 lastIndex 時狀態與轉折皆對映到粗點之最後一根
+        //手算: 狀態 = 第 4 ~ 11 根漲、12 ~ 18 無、19 ~ 29 跌(第 0 ~ 3 根無從判定); B3 於第 12 根、B1 於第 19 根; n = 30
+        let o = { lastIndex: L9, n: 30 }
+        let nan = (k) => new Array(k).fill(NaN)
+        //B3, H = 3: 第 9、10、11 根(其後 1 ~ 3 根內有第 12 根)為 1, 第 4 ~ 8 根為 0(狀態 = 漲、其後無轉折); 其餘 NaN; domain: 第 4 ~ 26 根(狀態可判且其後夠 3 根)
+        let b3 = turnTarget(SEG3, 'B3', 3, o)
+        assert.ok(sameArr(b3.label, [...nan(4), 0, 0, 0, 0, 0, 1, 1, 1, ...nan(18)]))
+        assert.ok(sameArr(b3.domain, [...nan(4), ...new Array(23).fill(1), ...nan(3)]))
+        //B1, H = 3: 狀態 = 無(第 12 ~ 18 根); 第 16、17、18 根(其後有第 19 根)為 1, 第 12 ~ 15 根為 0
+        let b1 = turnTarget(SEG3, 'B1', 3, o)
+        assert.ok(sameArr(b1.label, [...nan(12), 0, 0, 0, 0, 1, 1, 1, ...nan(11)]))
+        assert.ok(sameArr(b1.domain, b3.domain))
+        //同一分段以 firstIndex 對映(G5a): B3 之 1 於第 8 ~ 10 根(轉折於第 11 根), 兩種對映之標記不同
+        let f3 = turnTarget(SEG3, 'B3', 3, { firstIndex: F9, n: 30 })
+        assert.ok(!sameArr(f3.label, b3.label) && !sameArr(f3.domain, b3.domain))
+    })
+
+    it('G5g lastIndex: 輸出 = trendStates、turningPoints、eventFlags、eventWithin 之組合(六種轉折 × H, 逐位相同); 與不經它們之獨立參考解逐位相同; 不同於 firstIndex 之標記', function() {
+        //規格: 組合既有之函數, opt(lastIndex、n)原樣交給 trendStates 與 turningPoints
+        let nDiff = 0
+        for (let t = 0; t < 30; t++) {
+            let seg = trendSegments(logPricePath(120, 700 + t), 7, OPT_T)
+            let nC = seg.segs[seg.segs.length - 1].b + 1
+            //每日根數 3 ~ 6 不等: 各粗點之最後一根
+            let L = []
+            let F = []
+            let pos = 0
+            for (let d = 0; d < nC; d++) {
+                F.push(pos)
+                pos += 3 + ((d * 7 + t) % 4)
+                L.push(pos - 1)
+            }
+            let o = { lastIndex: L, n: pos }
+            for (let key of KEYS) {
+                for (let H of [1, 3, 18]) {
+                    let r = turnTarget(seg, key, H, o)
+                    let st = trendStates(seg, o)
+                    let w = eventWithin(eventFlags(st.length, turningPoints(seg, o)[key]), H)
+                    let from = TURN_TYPES.find((x) => x.key === key).from
+                    let label = st.map((s, i) => (s === from && Number.isFinite(w[i]) ? w[i] : NaN))
+                    let domain = st.map((s, i) => (Number.isFinite(s) && Number.isFinite(w[i]) ? 1 : NaN))
+                    assert.ok(sameArr(r.label, label) && sameArr(r.domain, domain), `組合 t ${t} ${key} H ${H}`)
+                    let q = oracleOf(seg, key, H, L, pos)
+                    assert.ok(sameArr(r.label, q.label) && sameArr(r.domain, q.domain), `參考解 t ${t} ${key} H ${H}`)
+                    let rf = turnTarget(seg, key, H, { firstIndex: F, n: pos })
+                    nDiff += sameArr(rf.label, r.label) ? 0 : 1
+                }
+            }
+        }
+        //鑑別之前提: 兩種對映之標記確有差異(轉折日之較早之根)
+        assert.ok(nDiff >= 100, `${nDiff}`)
+    })
+
+    it('G5h lastIndex 之檢測由 trendStates、turningPoints 負責: 無效即拒(不含輸入值); 與 firstIndex 同時給即拒; n 之訊息指 lastIndex', function() {
+        //規格: 同 trendStates(嚴格鍵 firstIndex、lastIndex、n); opt 給了而非一般物件亦拋錯
+        let L = [4, 7, 10, 12, 16, 19, 23, 26, 29]
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { lastIndex: L }), 'invalid opt.n: must be a positive integer greater than the last element of opt.lastIndex')
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { lastIndex: L, n: 29 }), 'invalid opt.n: must be a positive integer greater than the last element of opt.lastIndex')
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { lastIndex: 'S3CRET', n: 30 }), 'invalid opt.lastIndex: must be an array', 'S3CRET')
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { lastIndex: L.slice(1), n: 30 }), 'invalid opt.lastIndex: must be an array with one element per point of the segmented series')
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { firstIndex: F9, lastIndex: L, n: 30 }), 'invalid opt.lastIndex: must be omitted when opt.firstIndex is given')
+        throwsMsg(assert, () => turnTarget(SEG3, 'B2', 3, { firstIndex: F9, lastIndex: L }), 'invalid opt.lastIndex: must be omitted when opt.firstIndex is given')
+        //未給(undefined、null)為不對映
+        assert.deepStrictEqual(turnTarget(SEG3, 'B3', 2, { lastIndex: null, n: undefined }), turnTarget(SEG3, 'B3', 2))
+        //輸入不被改動
+        let o = { lastIndex: [...L], n: 30 }
+        let keepO = JSON.stringify(o)
+        turnTarget(SEG3, 'B3', 3, o)
         assert.strictEqual(JSON.stringify(o), keepO)
     })
 

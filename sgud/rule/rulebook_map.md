@@ -15,8 +15,8 @@
 | `trendSegments(y, avgLen, opt)` | 同 | 原型不檢輸入(遇 NaN 回單一段、`opt = null` 拋 TypeError);現檢測:y 至少 2 元素、有效值至少 2 個,avgLen 為正整數(原型收 >= 1 之實數);缺值不計入回歸;常數與相對於量級 1e-12 以下之變動為無趨勢(chg、slope 記 0,ya = yb = 兩端之中點;F15);segs 增`n`(有效點數);`dir`、`line`、`vals`為一般陣列;切法改由 w-statistic(非退化輸入之切法與方向相同,sse 等數值末位可不同);q、minSlope、minR2、minLen 為調校值,`lambda`為嚴格鍵 |
 | `trendOf(y, scale, opt)` | 同(`trendSegments`之別名) | 原型拒 NaN、opt 鍵一律嚴格;現同`trendSegments`(缺值可;門檻與段長為調校值、`lambda`嚴格);訊息稱`avgLen`(原`scale`) |
 | `TURN_TYPES` | 同 | — |
-| `trendStates(seg, opt)` | 同 | 一般陣列;不要求 segs 之`sse`;訊息帶索引(`seg.segs[i].a`…);`firstIndex`、`n`收數字字串 |
-| `turningPoints(seg, opt)` | 同 | 同上(回傳之形狀不變) |
+| `trendStates(seg, opt)` | 同 | 一般陣列;不要求 segs 之`sse`;訊息帶索引(`seg.segs[i].a`…);`firstIndex`、`n`收數字字串;新增(相容)嚴格鍵`lastIndex`(對映到粗點之最後一根,與`firstIndex`擇一,見帳本 T2) |
+| `turningPoints(seg, opt)` | 同 | 同上(回傳之形狀不變);同樣新增`lastIndex` |
 | `eventFlags(n, positions)` | 同 | 一般陣列(原 Uint8Array);訊息`invalid positions[i]: …` |
 | `groupRuns(keys)` | 同 | 訊息帶索引 |
 | `KINDS` | 同 | — |
