@@ -3216,7 +3216,7 @@ console.log(flipFlags(6, { seed: 5489 }))
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>連續相同之鍵分組</p>
-<p>例如以各根之日期為鍵，得各日之第一根與根數(供trendStates、turningPoints之opt.firstIndex，與取各日之收盤；規則帳本S1)。
+<p>例如以各根之日期為鍵，得各日之第一根(first，供trendStates、turningPoints之opt.firstIndex)、各日之最後一根(last，供其opt.lastIndex，亦可取各日之收盤)與根數(規則帳本S1)。
 鍵須為字串或有限數，以===比較(數字1與字串'1'為不同之鍵，鍵不做數字字串之轉換)；只合併相鄰之相同鍵(序列須已依時間排序)。</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-groupRuns.test.mjs">Github</a></p></li></ul></dd>
     
@@ -3271,8 +3271,7 @@ console.log(flipFlags(6, { seed: 5489 }))
 
     <h5 class="h5-examples">Example</h5>
     
-    <pre class="prettyprint"><code>console.log(groupRuns(['d1', 'd1', 'd2', 'd2', 'd2', 'd3']))
-// => { keys: [ 'd1', 'd2', 'd3' ], first: [ 0, 2, 5 ], last: [ 1, 4, 5 ], count: [ 2, 3, 1 ] }</code></pre>
+    <pre class="prettyprint"><code>console.log(groupRuns(['d1', 'd1', 'd2', 'd2', 'd2', 'd3']))// => { keys: [ 'd1', 'd2', 'd3' ], first: [ 0, 2, 5 ], last: [ 1, 4, 5 ], count: [ 2, 3, 1 ] }</code></pre>
 
 
 
@@ -8203,6 +8202,7 @@ console.log(r.knots, r.segs.map((s) => s.dir))
     <dd class="tag-description"><ul class="dummy"><li><p>計算各根之真值狀態</p>
 <p>每一點屬於其所在之段之方向(1漲勢、−1跌勢、0無趨勢)；轉折點歸其後之一段，最後一點歸最後一段(同trendSegments之dir；規則帳本T2)。
 給opt.firstIndex時對映到較細之週期：第q段涵蓋細週期之第firstIndex[segs[q].a]根至下一段之第一根之前一根(最後一段至第n − 1根)；第一個粗週期點之第一根之前之細週期之根無從判定，為NaN(不以0代替)。
+粗週期之一點(例如日線之收盤)於其時段之最後一根才定案，轉折日之較早之細根實際仍在前一段之走勢中；以firstIndex對映時，轉折日之全部細根皆標為新段之狀態。以粗週期之收盤為基準者改給opt.lastIndex：第q段涵蓋細週期之第lastIndex[segs[q].a]根至下一段之lastIndex之前一根(最後一段至第n − 1根)，轉折日之最後一根起才為新段之狀態，其前之根屬前一段；第一個粗週期點之最後一根之前之細週期之根為NaN。lastIndex與firstIndex擇一，同時給了即拋錯。
 真值趨勢用到未來之資料(事後認定)，只作為標準答案，不可進入即時之條件。</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-trendStates.test.mjs">Github</a></p></li></ul></dd>
     
@@ -8210,7 +8210,7 @@ console.log(r.knots, r.segs.map((s) => s.dir))
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="trendStates.mjs.html">trendStates.mjs</a>, <a href="trendStates.mjs.html#line28">line 28</a>
+        <a href="trendStates.mjs.html">trendStates.mjs</a>, <a href="trendStates.mjs.html#line32">line 32</a>
     </li></ul></dd>
     
 
@@ -8257,11 +8257,7 @@ console.log(r.knots, r.segs.map((s) => s.dir))
 
     <h5 class="h5-examples">Example</h5>
     
-    <pre class="prettyprint"><code>let seg = { segs: [{ a: 0, b: 3, dir: 1 }, { a: 3, b: 5, dir: 0 }] }
-console.log(trendStates(seg))
-// => [ 1, 1, 1, 0, 0, 0 ]
-console.log(trendStates(seg, { firstIndex: [1, 2, 4, 5, 7, 8], n: 10 }))
-// => [ NaN, 1, 1, 1, 1, 0, 0, 0, 0, 0 ]</code></pre>
+    <pre class="prettyprint"><code>let seg = { segs: [{ a: 0, b: 3, dir: 1 }, { a: 3, b: 5, dir: 0 }] }console.log(trendStates(seg))// => [ 1, 1, 1, 0, 0, 0 ]console.log(trendStates(seg, { firstIndex: [1, 2, 4, 5, 7, 8], n: 10 }))// => [ NaN, 1, 1, 1, 1, 0, 0, 0, 0, 0 ]console.log(trendStates(seg, { lastIndex: [1, 3, 4, 6, 7, 9], n: 10 }))// => [ NaN, 1, 1, 1, 1, 1, 0, 0, 0, 0 ]</code></pre>
 
 
 
@@ -8364,7 +8360,7 @@ console.log(trendStates(seg, { firstIndex: [1, 2, 4, 5, 7, 8], n: 10 }))
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}；opt.firstIndex與opt.n為決定對齊之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)</p>
+            <td class="description last"><p>輸入設定物件，預設{}；opt.firstIndex、opt.lastIndex與opt.n為決定對齊之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)</p>
                 <h6>Properties</h6>
                 
 
@@ -8419,7 +8415,41 @@ console.log(trendStates(seg, { firstIndex: [1, 2, 4, 5, 7, 8], n: 10 }))
 
             
 
-            <td class="description last"><p>輸入粗週期各點對映到細週期之第一根之根序陣列(非負整數、嚴格遞增、長度 = 粗週期之點數 = 最後一段之b + 1)，預設不給(不對映)</p></td>
+            <td class="description last"><p>輸入粗週期各點對映到細週期之第一根之根序陣列(非負整數、嚴格遞增、長度 = 粗週期之點數 = 最後一段之b + 1)，預設不給(不對映)；轉折日之細根被標為新段，以收盤為基準者用opt.lastIndex；不得與opt.lastIndex同時給</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>lastIndex</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+
+            <td class="description last"><p>輸入粗週期各點對映到細週期之最後一根之根序陣列(規則同firstIndex；groupRuns之last可直接給)，預設不給(不對映)；不得與opt.firstIndex同時給</p></td>
         </tr>
 
     
@@ -8453,7 +8483,7 @@ console.log(trendStates(seg, { firstIndex: [1, 2, 4, 5, 7, 8], n: 10 }))
 
             
 
-            <td class="description last"><p>輸入細週期之根數正整數(給opt.firstIndex時必給，須大於firstIndex之最後一個值；未給firstIndex時不得給)</p></td>
+            <td class="description last"><p>輸入細週期之根數正整數(給opt.firstIndex或opt.lastIndex時必給，須大於所給根序陣列之最後一個值；兩者皆未給時不得給，給了(不論其值)即拋錯)</p></td>
         </tr>
 
     
@@ -8894,10 +8924,10 @@ console.log(trendStates(seg, { firstIndex: [1, 2, 4, 5, 7, 8], n: 10 }))
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算某種轉折之目標(限定於其前一狀態之根)</p>
-<p>組合trendStates(各根之狀態)、turningPoints(轉折之位置)、eventFlags與eventWithin(其後H根內有該轉折)，不重寫其中任何一個；opt原樣交給trendStates與turningPoints(只讀其firstIndex與n)。
+<p>組合trendStates(各根之狀態)、turningPoints(轉折之位置)、eventFlags與eventWithin(其後H根內有該轉折)，不重寫其中任何一個；opt原樣交給trendStates與turningPoints(只讀其firstIndex、lastIndex與n)。
 label：只在當根之狀態 = 該轉折之前一狀態(TURN_TYPES之from；例如B2漲→跌之前一狀態為漲勢、A1無趨勢→漲之前一狀態為無趨勢)且其後夠H根者為0或1(其後H根內有該轉折為1，否則0)，其餘之根NaN；
 限定前一狀態為樣本之選擇(規則帳本M5之7)：不限定時，區隔力多來自辨認「當下屬何種趨勢」，不是轉折之預兆。其後H根內狀態可能先轉為from再發生該轉折，當根狀態不是from者仍不計入。
-domain：狀態可判(非NaN；對映到細週期時第一個粗週期點之第一根之前不可判)且eventWithin有值(其後不足H根者無值)之根為1，其餘NaN；不隨前一狀態之限定而縮小，為該序列自身可計之範圍(起點依其對映而定；供取循環位移等之範圍)。
+domain：狀態可判(非NaN；對映到細週期時第一個粗週期點之第一根〔firstIndex〕或最後一根〔lastIndex〕之前不可判)且eventWithin有值(其後不足H根者無值)之根為1，其餘NaN；不隨前一狀態之限定而縮小，為該序列自身可計之範圍(起點依其對映而定；供取循環位移等之範圍)。
 轉折之位置與各根之狀態用到整段資料(真值，事後認定)，只作標準答案，不可進入即時之條件。</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-turnTarget.test.mjs">Github</a></p></li></ul></dd>
     
@@ -8905,7 +8935,7 @@ domain：狀態可判(非NaN；對映到細週期時第一個粗週期點之第�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="turnTarget.mjs.html">turnTarget.mjs</a>, <a href="turnTarget.mjs.html#line41">line 41</a>
+        <a href="turnTarget.mjs.html">turnTarget.mjs</a>, <a href="turnTarget.mjs.html#line42">line 42</a>
     </li></ul></dd>
     
 
@@ -8952,12 +8982,7 @@ domain：狀態可判(非NaN；對映到細週期時第一個粗週期點之第�
 
     <h5 class="h5-examples">Example</h5>
     
-    <pre class="prettyprint"><code>let seg = { segs: [{ a: 0, b: 3, dir: 1 }, { a: 3, b: 5, dir: 0 }] }
-let r = turnTarget(seg, 'B3', 2)
-console.log(r.label)
-// => [ 0, 1, 1, NaN, NaN, NaN ]
-console.log(r.domain)
-// => [ 1, 1, 1, 1, NaN, NaN ]</code></pre>
+    <pre class="prettyprint"><code>let seg = { segs: [{ a: 0, b: 3, dir: 1 }, { a: 3, b: 5, dir: 0 }] }let r = turnTarget(seg, 'B3', 2)console.log(r.label)// => [ 0, 1, 1, NaN, NaN, NaN ]console.log(r.domain)// => [ 1, 1, 1, 1, NaN, NaN ]</code></pre>
 
 
 
@@ -9132,7 +9157,7 @@ console.log(r.domain)
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}；同trendStates：opt.firstIndex與opt.n為決定對齊之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)</p>
+            <td class="description last"><p>輸入設定物件，預設{}；同trendStates：opt.firstIndex、opt.lastIndex與opt.n為決定對齊之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)</p>
                 <h6>Properties</h6>
                 
 
@@ -9187,7 +9212,41 @@ console.log(r.domain)
 
             
 
-            <td class="description last"><p>輸入粗週期各點對映到細週期之第一根之根序陣列，預設不給(不對映)</p></td>
+            <td class="description last"><p>輸入粗週期各點對映到細週期之第一根之根序陣列，預設不給(不對映)；轉折日之細根被標為新段，以收盤為基準者用opt.lastIndex；不得與opt.lastIndex同時給</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>lastIndex</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+
+            <td class="description last"><p>輸入粗週期各點對映到細週期之最後一根之根序陣列(以粗週期之收盤為基準者用；狀態與轉折之對映同trendStates、turningPoints)，預設不給(不對映)；不得與opt.firstIndex同時給</p></td>
         </tr>
 
     
@@ -9221,7 +9280,7 @@ console.log(r.domain)
 
             
 
-            <td class="description last"><p>輸入細週期之根數正整數(給opt.firstIndex時必給)</p></td>
+            <td class="description last"><p>輸入細週期之根數正整數(給opt.firstIndex或opt.lastIndex時必給)</p></td>
         </tr>
 
     
@@ -9293,14 +9352,15 @@ console.log(r.domain)
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算六種轉折之位置</p>
 <p>相鄰兩段之方向不同者，以後一段之起點(segs[s].a)為轉折點，依前後之方向歸入A1至A3、B1至B3(TURN_TYPES；規則帳本T3)；相鄰兩段方向相同者不是轉折。
-給opt.firstIndex時，轉折點對映到較細週期之第一根(轉折日之第一根)。</p>
+給opt.firstIndex時，轉折點對映到較細週期之第一根(轉折日之第一根)。
+粗週期之一點(例如日線之收盤)於其時段之最後一根才定案，轉折日之較早之細根實際仍在前一段之走勢中；以粗週期之收盤為基準者改給opt.lastIndex，轉折點對映到較細週期之最後一根(轉折日之最後一根；與trendStates之lastIndex對映一致)。lastIndex與firstIndex擇一，同時給了即拋錯。</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-trendStates.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="turningPoints.mjs.html">turningPoints.mjs</a>, <a href="turningPoints.mjs.html#line25">line 25</a>
+        <a href="turningPoints.mjs.html">turningPoints.mjs</a>, <a href="turningPoints.mjs.html#line31">line 31</a>
     </li></ul></dd>
     
 
@@ -9347,9 +9407,7 @@ console.log(r.domain)
 
     <h5 class="h5-examples">Example</h5>
     
-    <pre class="prettyprint"><code>let seg = { segs: [{ a: 0, b: 2, dir: 0 }, { a: 2, b: 4, dir: 1 }, { a: 4, b: 6, dir: -1 }] }
-console.log(turningPoints(seg))
-// => { A1: [ 2 ], A2: [], A3: [], B1: [], B2: [ 4 ], B3: [] }</code></pre>
+    <pre class="prettyprint"><code>let seg = { segs: [{ a: 0, b: 2, dir: 0 }, { a: 2, b: 4, dir: 1 }, { a: 4, b: 6, dir: -1 }] }console.log(turningPoints(seg))// => { A1: [ 2 ], A2: [], A3: [], B1: [], B2: [ 4 ], B3: [] }console.log(turningPoints(seg, { firstIndex: [0, 2, 4, 6, 8, 10, 12] }))// => { A1: [ 4 ], A2: [], A3: [], B1: [], B2: [ 8 ], B3: [] }console.log(turningPoints(seg, { lastIndex: [1, 3, 5, 7, 9, 11, 13] }))// => { A1: [ 5 ], A2: [], A3: [], B1: [], B2: [ 9 ], B3: [] }</code></pre>
 
 
 
@@ -9452,7 +9510,7 @@ console.log(turningPoints(seg))
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}；opt.firstIndex為決定對齊之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)</p>
+            <td class="description last"><p>輸入設定物件，預設{}；opt.firstIndex與opt.lastIndex為決定對齊之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)</p>
                 <h6>Properties</h6>
                 
 
@@ -9507,7 +9565,41 @@ console.log(turningPoints(seg))
 
             
 
-            <td class="description last"><p>輸入粗週期各點對映到細週期之第一根之根序陣列(非負整數、嚴格遞增、長度 = 粗週期之點數)，預設不給</p></td>
+            <td class="description last"><p>輸入粗週期各點對映到細週期之第一根之根序陣列(非負整數、嚴格遞增、長度 = 粗週期之點數)，預設不給；轉折落在轉折日之第一根，以收盤為基準者用opt.lastIndex；不得與opt.lastIndex同時給</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>lastIndex</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+
+            <td class="description last"><p>輸入粗週期各點對映到細週期之最後一根之根序陣列(規則同firstIndex；groupRuns之last可直接給)，預設不給；不得與opt.firstIndex同時給</p></td>
         </tr>
 
     
@@ -10032,7 +10124,7 @@ console.log(r.rate, r.sign)
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 10 2026 07:24:19 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 10 2026 19:26:38 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
