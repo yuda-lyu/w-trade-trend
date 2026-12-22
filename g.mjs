@@ -84,6 +84,7 @@ let disc = trimRange(60 * PER + 90 + 120, conf.lo, { phase, step: PER })
 console.log(`發現段 [${disc.lo}, ${disc.hi})、確認段 [${conf.lo}, ${conf.hi})`)
 
 //---- 檢驗(w-statistic): 各軸之 AUC − 0.5(對其後有 B2), 循環位移之對照(位移為 6 之倍數, margin 0), 族內最大 |z| 之校正 ----
+//     本例之目標由事後真值而來, 通過循環位移不足以稱有資訊: 另須以 flipFlags、flipBars 重抽價格後整條重算為對照(見 README〈條件之判定與分級〉〈一〉第 6 點)
 let span = Math.min(disc.hi - disc.lo, conf.hi - conf.lo)
 span -= span % PER
 let shifts = makeShifts(span, { count: 200, step: PER, seed: 1 })
