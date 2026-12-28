@@ -48,8 +48,8 @@ A method library for evaluating trends and turning points of price series: truth
 | touchFirst | bars, horizon, [opt], [opt.volWindow], [opt.debug], [opt.funLog] | 計算其後之價格先觸及哪一側(短期目標) |
 | baseReturn | close, window | 計算簡單基準一：近S期報酬 |
 | baseMaRatio | close, window | 計算簡單基準二：收盤對S期均線 |
-| baseReturnFlat | close, window | 計算無趨勢目標之簡單基準二：近S期報酬之以零為中心之偏離 |
-| baseMaFlat | close, window | 計算無趨勢目標之簡單基準一：收盤對S期均線之以零為中心之偏離 |
+| baseReturnFlat | close, window | 計算無趨勢目標之簡單基準：近S期報酬(baseReturn)之以零為中心之偏離 |
+| baseMaFlat | close, window | 計算無趨勢目標之簡單基準：收盤對S期均線(baseMaRatio)之以零為中心之偏離 |
 | stabilityLevel | segments | 判定條件之穩定等級 |
 | makeEntry | fields, fields.id, fields.condition, [fields.code], fields.horizon, fields.target, [fields.use], fields.segments, [fields.overlaps], [fields.limits] | 建立條件目錄之一條 |
 | flipFlags | n, [opt], [opt.seed], [opt.rng] | 產生可播種之反號旗標(供flipBars用) |
@@ -335,7 +335,7 @@ let score = bars.map((_, i) => (i < 1080 ? NaN : (a[i] + b[i] + (1 - c[i])) / 3)
   - 4 小時線 7 日尺度:條件 5 之 4 小時線版與「條件 2 之決定係數對效率比之殘差」之等權位階平均,**建議、未確認**:設計段達門檻,確認段與前段之增量亦高於最佳單一者,三段對參照指標之增量皆為正;成員較多之組合略高,但與其差不及一個標準差,依規則取成員較少者。條件 9 為另一份研究(目標以收盤對位,見條件 9)經三段確認之組合,其對位與本段所比較之各估計器(各日第一根對位)不同,故不併入本段之並列比較;本段所載「建議、未確認」仍只指其原研究之對位,結論不因條件 9 而改。
   - 日線 14 日尺度:組合不採(設計段未達門檻),依規則取設計段增量最高之單一 —— 前 28 日以成交量為權重之涵蓋比例(見下);其於確認段之增量落後條件 4,且差達上述並列說明之門檻,故與條件 4 並列說明(不改選用);成交量權重之版本之設計段之讀數可能偏高;組合於確認段之讀數較穩一事只屬線索(組合未達設計段之門檻,不作選用之依據)。兩者之中,所引用之 w-data-trade 函數只能算條件 4(成交量權重之版本須使用方自行計算)。
 - 限制:被比較者皆因通過確認段與前段而入選,單一與組合於該兩段之讀數皆有入選偏差,只作描述;組合是事後之構造,**不是新的確認**;以標準差為單位之差不是成對差之檢定(估計器彼此相關);單獨之區隔力有限,各級之機率之差有限,宜作為條件之一。使用方須以自己之設計段選定估計器或組合,再以確認段與前段各檢驗一次,不可沿用本節之選用。
-- **以成交量為權重之涵蓋比例(14 日尺度之無趨勢;前 28 日)不另立條目**:定義 = 前 28 日(不含當日)之中,高低區間含當日收盤之各日之成交量之和 ÷ 前 28 日成交量之總和(逐日各自判定,同條件 7,只是以成交量加權),方向為比例愈高愈可能無趨勢,於其情境(日線、14 日尺度)三段成立。不另立之理由:①w-data-trade 之 `calcRangeCover` 只有等權(本套件不依賴 w-data-trade),加權之版本須使用方自行計算;②研究上之拆解:權重之增量與以日內振幅(ln(高 ÷ 低))為權重者無從分辨,故增量不能歸於成交量之價位分布,較宜視為「大振幅之日是否涵蓋當日收盤」;③確認段中,以條件 7 之日線版之位階分層後,層內無增量,即其區隔力多與等權之涵蓋比例重疊(等權之 28 日窗版未經確認);④確認段之 Brier 技巧分數近於零(級序與區隔力雖通過,機率之增益不明顯)。使用方若要加權,宜同時試等權與以日內振幅為權重之版本,並對條件 4、條件 7 之日線版並列比較,不單獨當新資訊。
+- **以成交量為權重之涵蓋比例(14 日尺度之無趨勢;前 28 日)不另立條目**:定義 = 前 28 日(不含當日)之中,高低區間含當日收盤之各日之成交量之和 ÷ 前 28 日成交量之總和(逐日各自判定,同條件 7,只是以成交量加權),方向為比例愈高愈可能無趨勢,於其情境(日線、14 日尺度)三段成立。不另立之理由:①量之本身由 w-data-trade 之 `calcRangeCover` 即可取得(以成交量為權重者給 `opt.weight: 'volume'`,以日內振幅為權重者給 `'range'`;前 28 日以 `opt.kp: { '28day': 28 }` 自訂;本套件不依賴 w-data-trade);②研究上之拆解:權重之增量與以日內振幅(ln(高 ÷ 低))為權重者無從分辨,故增量不能歸於成交量之價位分布,較宜視為「大振幅之日是否涵蓋當日收盤」;③確認段中,以條件 7 之日線版之位階分層後,層內無增量,即其區隔力多與等權之涵蓋比例重疊(等權之 28 日窗版未經確認);④確認段之 Brier 技巧分數近於零(級序與區隔力雖通過,機率之增益不明顯)。使用方若要加權,宜同時試等權與以日內振幅為權重之版本,並對條件 4、條件 7 之日線版並列比較,不單獨當新資訊。
 
 **短期之條件**(皆為情境丙;H 為其後之根數)
 
@@ -368,6 +368,14 @@ let score = bars.map((_, i) => (i < 1080 ? NaN : (a[i] + b[i] + (1 - c[i])) / 3)
 `npm test`(`test/unit-*.test.mjs`;合成資料,不連網、不讀外部資料)。`trendSegments` 以移入前之參考實作之凍結副本(`test/tools/trendSegOrig.mjs`)對照非退化輸入之切法與方向,以兩趟法之直接回歸與窮舉切法(`test/tools/refTrend.mjs`)為獨立參考解;`unit-causal` 驗特徵類函數只用當根及其以前之資料;`unit-integration` 驗本套件之輸出交給 w-statistic 之接縫。
 
 ## Breaking changes
+
+### `opt.firstIndex`、`opt.lastIndex` 之元素須為陣列之索引
+
+`trendStates`、`turningPoints`、`turnTarget` 之 `opt.firstIndex`、`opt.lastIndex`,其元素超過 4294967294(陣列索引之上限)者一律拋錯;前一版之 `turningPoints` 會接受而回傳不可能存在之位置.元素無效之訊息由 `invalid opt.firstIndex[<索引>]: must be a non-negative integer` 改為 `invalid opt.firstIndex[<索引>]: must be an integer from 0 to 4294967294`(`opt.lastIndex` 同);比對此訊息者須改.
+
+### `groupRuns` 之鍵 −0 記為 0
+
+鍵為 `-0` 時,輸出之 `keys` 為 `0`(分組不變:`-0` 與 `0` 本就相同).以 `Object.is` 或嚴格之深層比較核對 `keys` 者才看得到差別.
 
 ### 入口不再有 default 匯出
 

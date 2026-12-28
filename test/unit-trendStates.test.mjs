@@ -174,7 +174,13 @@ describe('unit-trendStates', function() {
         throwsMsg(assert, () => turningPoints(SEG3, 'S3CRET'), 'invalid opt: must be a readable object', 'S3CRET')
         throwsMsg(assert, () => trendStates(SEG3, { firstIndex: F9.slice(1), n: 30 }), 'invalid opt.firstIndex: must be an array with one element per point of the segmented series')
         throwsMsg(assert, () => trendStates(SEG3, { firstIndex: [2, 5, 5, 11, 13, 17, 20, 24, 27], n: 30 }), 'invalid opt.firstIndex[2]: must be greater than the previous element')
-        throwsMsg(assert, () => turningPoints(SEG3, { firstIndex: [2, 5, 8, -1, 13, 17, 20, 24, 27] }), 'invalid opt.firstIndex[3]: must be a non-negative integer')
+        throwsMsg(assert, () => turningPoints(SEG3, { firstIndex: [2, 5, 8, -1, 13, 17, 20, 24, 27] }), 'invalid opt.firstIndex[3]: must be an integer from 0 to 4294967294')
+        //規格: 索引限於陣列可有之範圍(規則帳本二〈結構類序列〉); 上限 4294967294 本身有效
+        let big = [...F9.slice(0, 8), 4294967295]
+        throwsMsg(assert, () => turningPoints(SEG3, { firstIndex: big }), 'invalid opt.firstIndex[8]: must be an integer from 0 to 4294967294')
+        throwsMsg(assert, () => turningPoints(SEG3, { lastIndex: big }), 'invalid opt.lastIndex[8]: must be an integer from 0 to 4294967294')
+        throwsMsg(assert, () => trendStates(SEG3, { firstIndex: big, n: 4294967295 }), 'invalid opt.firstIndex[8]: must be an integer from 0 to 4294967294')
+        assert.deepStrictEqual(turningPoints(SEG3, { firstIndex: [...F9.slice(0, 8), 4294967294] }), turningPoints(SEG3, { firstIndex: F9 }))
         throwsMsg(assert, () => turningPoints(SEG3, { firstIndex: 'S3CRET' }), 'invalid opt.firstIndex: must be an array', 'S3CRET')
         let MSG_N = 'invalid opt.n: must be a positive integer greater than the last element of opt.firstIndex'
         throwsMsg(assert, () => trendStates(SEG3, { firstIndex: F9 }), MSG_N)
@@ -301,9 +307,9 @@ describe('unit-trendStates', function() {
         throwsMsg(assert, () => turningPoints(SEG3, { lastIndex: [...L9, 30] }), 'invalid opt.lastIndex: must be an array with one element per point of the segmented series')
         throwsMsg(assert, () => trendStates(SEG3, { lastIndex: [4, 7, 7, 12, 16, 19, 23, 26, 29], n: 30 }), 'invalid opt.lastIndex[2]: must be greater than the previous element')
         throwsMsg(assert, () => turningPoints(SEG3, { lastIndex: [4, 7, 10, 12, 16, 19, 23, 26, 25] }), 'invalid opt.lastIndex[8]: must be greater than the previous element')
-        throwsMsg(assert, () => turningPoints(SEG3, { lastIndex: [4, 7, 10, -1, 16, 19, 23, 26, 29] }), 'invalid opt.lastIndex[3]: must be a non-negative integer')
-        throwsMsg(assert, () => trendStates(SEG3, { lastIndex: [4, 7, 10, 12.5, 16, 19, 23, 26, 29], n: 30 }), 'invalid opt.lastIndex[3]: must be a non-negative integer')
-        throwsMsg(assert, () => trendStates(SEG3, { lastIndex: [4, 7, 10, 'S3CRET', 16, 19, 23, 26, 29], n: 30 }), 'invalid opt.lastIndex[3]: must be a non-negative integer', 'S3CRET')
+        throwsMsg(assert, () => turningPoints(SEG3, { lastIndex: [4, 7, 10, -1, 16, 19, 23, 26, 29] }), 'invalid opt.lastIndex[3]: must be an integer from 0 to 4294967294')
+        throwsMsg(assert, () => trendStates(SEG3, { lastIndex: [4, 7, 10, 12.5, 16, 19, 23, 26, 29], n: 30 }), 'invalid opt.lastIndex[3]: must be an integer from 0 to 4294967294')
+        throwsMsg(assert, () => trendStates(SEG3, { lastIndex: [4, 7, 10, 'S3CRET', 16, 19, 23, 26, 29], n: 30 }), 'invalid opt.lastIndex[3]: must be an integer from 0 to 4294967294', 'S3CRET')
         throwsMsg(assert, () => turningPoints(SEG3, { lastIndex: 'S3CRET' }), 'invalid opt.lastIndex: must be an array', 'S3CRET')
         throwsMsg(assert, () => trendStates(SEG3, { lastIndex: 5, n: 30 }), 'invalid opt.lastIndex: must be an array')
         //n: 給了 lastIndex 而未給、不大於最後一個值、無效或超出陣列長度

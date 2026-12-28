@@ -15,6 +15,8 @@ describe('unit-groupRuns', function() {
         assert.deepStrictEqual(groupRuns([7, 7, 8]), { keys: [7, 8], first: [0, 2], last: [1, 2], count: [2, 1] })
         //以 === 比較: 數字 1 與字串 '1' 為不同之鍵(鍵不做數字字串之轉換)
         assert.deepStrictEqual(groupRuns([1, '1', '1', 1]), { keys: [1, '1', 1], first: [0, 1, 3], last: [0, 2, 3], count: [1, 2, 1] })
+        //−0 與 0 相同, 輸出不含 −0(規則帳本二〈輸出〉); deepStrictEqual 分辨 −0 與 0
+        assert.deepStrictEqual(groupRuns([-0, 0, 1, -0]), { keys: [0, 1, 0], first: [0, 2, 3], last: [1, 2, 3], count: [2, 1, 1] })
         assert.deepStrictEqual(groupRuns([]), { keys: [], first: [], last: [], count: [] })
     })
 

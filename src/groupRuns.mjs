@@ -5,7 +5,7 @@ import { fail, readArr } from './core/check.mjs'
  * 連續相同之鍵分組
  *
  * 例如以各根之日期為鍵，得各日之第一根(first，供trendStates、turningPoints之opt.firstIndex)、各日之最後一根(last，供其opt.lastIndex，亦可取各日之收盤)與根數(規則帳本S1)。
- * 鍵須為字串或有限數，以===比較(數字1與字串'1'為不同之鍵，鍵不做數字字串之轉換)；只合併相鄰之相同鍵(序列須已依時間排序)。
+ * 鍵須為字串或有限數，以===比較(數字1與字串'1'為不同之鍵，鍵不做數字字串之轉換；−0與0相同，輸出為0)；只合併相鄰之相同鍵(序列須已依時間排序)。
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-trade-trend/blob/master/test/unit-groupRuns.test.mjs Github}
  * @memberOf w-trade-trend
@@ -20,7 +20,7 @@ import { fail, readArr } from './core/check.mjs'
 function groupRuns(keys) {
     let ks = readArr(keys, 'keys', (k, i) => {
         if (typeof k === 'string' || (typeof k === 'number' && Number.isFinite(k))) {
-            return k
+            return k === 0 ? 0 : k //−0 記為 0
         }
         throw fail(`keys[${i}]`, 'a string or a finite number')
     })

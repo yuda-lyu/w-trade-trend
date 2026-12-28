@@ -140,14 +140,14 @@
 - T2(`lastIndex`):對映到粗點之最後一根(`opt.lastIndex`、`opt.n`):第 q 段涵蓋細週期之第`lastIndex[segs[q].a]`根至下一段之`lastIndex`之前一根(最後一段至第 n − 1 根);第一個粗點之最後一根之前之根為`NaN`.語意:各根之狀態 = 其時已收盤之最後一個粗點所屬段之方向,轉折日之較早之根(其收盤尚未定案)屬前一段.與`firstIndex`之對映僅在「第一個粗點之日之最後一根之前」與「方向異於前一粗點之各粗點之日之最後一根之前」之根不同.
 - T3:相鄰兩段方向不同者以後一段之起點為轉折點,歸入六種;對映時取轉折日之第一根.
 - T3(`lastIndex`):對映到`lastIndex`時取轉折日之最後一根(六種轉折之歸類不隨對映而變).
-- `firstIndex`與`lastIndex`擇一:同時給了拋`invalid opt.lastIndex: must be omitted when opt.firstIndex is given`(先於`n`之檢測);兩鍵之檢測相同(非負整數、嚴格遞增、長度 = 粗點數 = 最後一段之 b + 1;讀取共用`src/core/segs.mjs`之`readIndexMap`、擇一在`readAlign`);兩鍵皆未給而給`n`(不論其值,含無效值與讀取拋錯;以`rd.status('n')`判給否,不檢其值)拋`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`.未給`lastIndex`時之輸出與前一版逐位相同,錯誤訊息只有上一句之一則改變(前一版依`n`之值分兩則,見〈五〉).`groupRuns`之`last`可直接給`lastIndex`;演算法與`firstIndex`相同(以`last`給前一版之`firstIndex`得逐位相同之輸出),差在陣列之語意.
+- `firstIndex`與`lastIndex`擇一:同時給了拋`invalid opt.lastIndex: must be omitted when opt.firstIndex is given`(先於`n`之檢測);兩鍵之檢測相同(陣列之索引 0 ~ 4294967294〔`iseint`之`use: 'index'`,同`seg.segs`之`a`、`b`〕、嚴格遞增、長度 = 粗點數 = 最後一段之 b + 1;讀取共用`src/core/segs.mjs`之`readIndexMap`、擇一在`readAlign`);兩鍵皆未給而給`n`(不論其值,含無效值與讀取拋錯;以`rd.status('n')`判給否,不檢其值)拋`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`.未給`lastIndex`時之輸出與前一版逐位相同,錯誤訊息只有上一句之一則改變(前一版依`n`之值分兩則,見〈五〉).`groupRuns`之`last`可直接給`lastIndex`;演算法與`firstIndex`相同(以`last`給前一版之`firstIndex`得逐位相同之輸出),差在陣列之語意.
 - 只讀 segs 之 a、b、dir(不要求 sse;原型以 sse 擋未檢之分段,現已無此需要).
 - G1:位置轉為 0 / 1 旗標;位置可重複;超出範圍拒收(帶索引).
 - 測試:`unit-trendStates`(T2e ~ T2h、T3f ~ T3i 為`lastIndex`:手算、30 組隨機對獨立參考解、檢測與不洩值、與`firstIndex`之擇一).
 
 ### S1 `groupRuns`
 
-- 只合併相鄰之相同鍵(以`===`比較;鍵不做數字字串之轉換);鍵為字串或有限數,否則拋錯(帶索引).輸出之`first`供`opt.firstIndex`、`last`供`opt.lastIndex`(T2、T3;僅說明,行為不變).測試:`unit-groupRuns`.
+- 只合併相鄰之相同鍵(以`===`比較;鍵不做數字字串之轉換);鍵為字串或有限數,否則拋錯(帶索引);−0 記為 0.輸出之`first`供`opt.firstIndex`、`last`供`opt.lastIndex`(T2、T3;僅說明,行為不變).測試:`unit-groupRuns`.
 
 ### X1 ~ X4 建軸
 

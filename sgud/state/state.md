@@ -21,6 +21,8 @@
 
 - 最近驗證(2026-12-10,tt327b;兩鍵皆未給而給`n`不論其值先報只能同給):`npm test` 144 passing、0 pending、0 failing(15 檔;連跑 2 次皆同;案數不變,T2d、G5d、C1b 增斷言);T2d、G5d、C1b 三案放入本輪修前之 src 全數轉紅、同 3 檔其餘 24 案仍綠;變異(本輪改動之行)27 項殺死 23 項,存活 4 項(對位鍵已給之分支之`n`之下限與預設值)為等價(3 萬案對拍 0 差異,負對照 2 項得差異);另以自訂變異驗「判給否」之 4 種錯寫(改判`=== 'given'`、改以快照之值或真假值、回到修前次序)全數被殺;修前修後對拍 3 萬案:有給`firstIndex`或`lastIndex`(含同給)者、`n`未給者、`n`為有效值者皆 0 差異,只有「兩鍵皆未給而`n`無效」一類之訊息改變;eslint 改動之 4 檔 0 錯.
 
+- 最近驗證(2026-12-28,外審發現之修正,晚於 1.0.31):`opt.firstIndex`、`opt.lastIndex` 之元素限為陣列之索引(訊息隨改)、`groupRuns` 之鍵 −0 記為 0、`baseReturnFlat` 與 `baseMaFlat` 之說明去除與 `baseReturn`、`baseMaRatio` 相反之編號、README 成交量權重一句改述 w-data-trade 已有之 `opt.weight`.`npm test` 144 passing、0 pending、0 failing(案數不變,T2d 與 S1a 增斷言);兩處程式改動逐一改回皆有案轉紅.
+
 ## 功能現況
 
 | 功能 | 函數 | 帳本 | 測試檔 | 現況 |
