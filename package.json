@@ -1,14 +1,14 @@
 {
   "name": "w-trade-trend",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "description": "交易趨勢與轉折之評估方法庫(真值、建軸、目標、條件目錄)",
   "main": "dist/w-trade-trend.umd.js",
   "dependencies": {
-    "w-statistic": "^1.0.121",
-    "wsemi": "^1.9.128"
+    "w-statistic": "^1.0.122",
+    "wsemi": "^1.9.129"
   },
   "devDependencies": {
-    "w-package-tools": "^1.1.43"
+    "w-package-tools": "^1.1.45"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
