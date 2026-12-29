@@ -116,7 +116,7 @@ console.log(`機率函數(發現段所定): ${model.prob.map((p) => (100 * p).to
 //     有無優勢須以對照判斷: 分數循環位移後, 方向、touchReward、fitMove 整條重算(見 README〈條件之判定與分級〉〈一〉第 9 點)
 let score = A.map((r) => 2 * r - 1)
 let series = { high: bars.map((b) => b.high), low: bars.map((b) => b.low), close }
-let stop = W.touchBalance(series, 1).sigma.map((v) => 2 * v)
+let stop = W.touchBalance(series, 1).sigma.map((v) => (v > 0 ? 2 * v : NaN)) //平盤段之 sigma 為 0, 無從定止損距離
 let result = W.touchReward(series, score.map((v) => Math.sign(v)), stop, 18)
 let table = W.fitMove([{ score, result, lo: disc.lo, hi: disc.hi }])
 let est = W.estimateMove(table, score[n - 1])

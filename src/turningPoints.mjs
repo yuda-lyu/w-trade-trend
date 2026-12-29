@@ -14,7 +14,7 @@ import { TURN_TYPES } from './consts.mjs'
  * @memberOf w-trade-trend
  * @param {Object} seg 輸入trendSegments之結果物件(只讀其segs之a、b、dir)，無效時拋錯
  * @param {Object} [opt={}] 輸入設定物件，預設{}；opt.firstIndex與opt.lastIndex為決定對齊之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)
- * @param {Array} [opt.firstIndex] 輸入粗週期各點對映到細週期之第一根之根序陣列(非負整數、嚴格遞增、長度 = 粗週期之點數)，預設不給；轉折落在轉折日之第一根，以收盤為基準者用opt.lastIndex；不得與opt.lastIndex同時給
+ * @param {Array} [opt.firstIndex] 輸入粗週期各點對映到細週期之第一根之根序陣列(元素為0～4294967294之整數、嚴格遞增、長度 = 粗週期之點數)，預設不給；轉折落在轉折日之第一根，以收盤為基準者用opt.lastIndex；不得與opt.lastIndex同時給
  * @param {Array} [opt.lastIndex] 輸入粗週期各點對映到細週期之最後一根之根序陣列(規則同firstIndex；groupRuns之last可直接給)，預設不給；不得與opt.firstIndex同時給
  * @returns {Object} 回傳{ A1, A2, A3, B1, B2, B3 }，各為遞增之位置陣列
  * @example

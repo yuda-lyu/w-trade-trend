@@ -301,7 +301,7 @@ describe('unit-trendStates', function() {
     })
 
     it('T2g / T3h opt.lastIndex 之檢測: 給了而無效即拒(帶索引、不含輸入值); n 之規則同 firstIndex(給了必給、須大於 lastIndex 之最後一個值); 讀取拋錯之存取器亦拒', function() {
-        //規格: opt.lastIndex 為決定對齊之嚴格鍵(dspec §11), 給了而無效即拋錯; 規則同 opt.firstIndex(非負整數、嚴格遞增、長度 = 粗週期之點數)
+        //規格: opt.lastIndex 為決定對齊之嚴格鍵(dspec §11), 給了而無效即拋錯; 規則同 opt.firstIndex(0 ~ 4294967294 之整數、嚴格遞增、長度 = 粗週期之點數)
         let MSG_N = 'invalid opt.n: must be a positive integer greater than the last element of opt.lastIndex'
         throwsMsg(assert, () => trendStates(SEG3, { lastIndex: L9.slice(1), n: 30 }), 'invalid opt.lastIndex: must be an array with one element per point of the segmented series')
         throwsMsg(assert, () => turningPoints(SEG3, { lastIndex: [...L9, 30] }), 'invalid opt.lastIndex: must be an array with one element per point of the segmented series')
@@ -329,8 +329,8 @@ describe('unit-trendStates', function() {
         }
         let o = { n: 30 }
         Object.defineProperty(o, 'lastIndex', { get: thrower, enumerable: true })
-        throwsMsg(assert, () => trendStates(SEG3, o), 'invalid opt.lastIndex: must be an array of non-negative integers', 'S3CRET')
-        throwsMsg(assert, () => turningPoints(SEG3, o), 'invalid opt.lastIndex: must be an array of non-negative integers', 'S3CRET')
+        throwsMsg(assert, () => trendStates(SEG3, o), 'invalid opt.lastIndex: must be an array of integers from 0 to 4294967294', 'S3CRET')
+        throwsMsg(assert, () => turningPoints(SEG3, o), 'invalid opt.lastIndex: must be an array of integers from 0 to 4294967294', 'S3CRET')
         //元素之存取器拋錯: 帶索引之固定訊息
         let arr = [...L9]
         Object.defineProperty(arr, 1, { get: thrower })

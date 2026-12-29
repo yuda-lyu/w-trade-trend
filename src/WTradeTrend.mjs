@@ -24,6 +24,8 @@ import touchReward from './touchReward.mjs'
 import fitMove from './fitMove.mjs'
 import estimateMove from './estimateMove.mjs'
 import driftMove from './driftMove.mjs'
+import fitVol from './fitVol.mjs'
+import estimateVol from './estimateVol.mjs'
 import baseReturn from './baseReturn.mjs'
 import baseMaRatio from './baseMaRatio.mjs'
 import baseMaFlat from './baseMaFlat.mjs'
@@ -76,6 +78,9 @@ export {
     fitMove,
     estimateMove,
     driftMove,
+    //波動之推估
+    fitVol,
+    estimateVol,
     //簡單基準
     baseReturn,
     baseMaRatio,

@@ -285,4 +285,34 @@ describe('unit-touchReward', function() {
         }
     })
 
+    it('G6k 倍數 × 止損距離溢位或下溢為 0 者, 只該倍數之三個量為 NaN, 其餘倍數與只給可算之倍數者相同; 達到、碰止損、期滿皆然', function() {
+        //規格: 目標距離不是有限正數者該倍數不可算(同 driftMove), 不得於價格未動時記為達到
+        let na = [NaN, NaN, NaN]
+        //價格未動: 止損 5e-324 之 0.5 倍下溢為 0; 1 倍者期滿
+        let still = mk(full(3, [100, 100, 100]))
+        let r = touchReward(still, [1, 0, 0], full(3, 5e-324), 2, { multiples: [0.25, 0.5, 1] })
+        assert.deepEqual(at(r, 0), [[NaN, NaN, 0], [NaN, NaN, 0], [NaN, NaN, 2]])
+        //漲 1%: 1 倍者達到; 跌 1%: 1 倍者碰止損, 0.5 倍者仍為 NaN
+        for (let [p, v] of [[101, 1], [99, -1]]) {
+            let b = mk([[100, 100, 100], [Math.max(p, 100), Math.min(p, 100), p]])
+            assert.deepEqual(at(touchReward(b, [1, 0], full(2, 5e-324), 1, { multiples: [0.5, 1] }), 0), [[NaN, v], [NaN, v], [NaN, 1]])
+        }
+        //溢位: 止損 1e200 之 1e200 倍; 價格極大時碰止損亦不記
+        let big = mk([[1, 1, 1], [1e250, 1, 1e250]])
+        assert.deepEqual(at(touchReward(big, [1, 0], full(2, 1e200), 1, { multiples: [1, 1e200] }), 0), [[1, NaN], [1, NaN], [1, NaN]])
+        assert.deepEqual(at(touchReward(big, [-1, 0], full(2, 1e200), 1, { multiples: [1, 1e200] }), 0), [[-1, NaN], [-1, NaN], [1, NaN]])
+        assert.deepEqual(at(touchReward(mk([[1, 1, 1], [1, 1, 1]]), [1, 0], full(2, 1e200), 1, { multiples: [1e200] }), 0), na.map(() => [NaN]))
+        //隨機路徑: 兩端各加一個不可算之倍數, 中間者與只給中間者逐值相同
+        let rnd = lcg(92)
+        let b = barsOf(200, 93)
+        let side = randSides(200, rnd)
+        let stop = Array.from({ length: 200 }, () => 1e-300 * (1 + rnd()))
+        let r3 = touchReward(b, side, stop, 4, { multiples: [1e-30, 1e298, 3e298] })
+        let mid = touchReward(b, side, stop, 4, { multiples: [1e298, 3e298] })
+        assert.ok(mid.outcome.flat().filter((v) => v === 1).length > 20)
+        for (let key of KEYS) {
+            assert.ok(r3[key][0].every((v) => Number.isNaN(v)) && sameArr(r3[key][1], mid[key][0]) && sameArr(r3[key][2], mid[key][1]), key)
+        }
+    })
+
 })

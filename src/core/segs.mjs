@@ -42,7 +42,7 @@ let readSegs = (seg) => {
 
 //readIndexMap, opt.firstIndex、opt.lastIndex(嚴格鍵; key 為鍵名): 粗週期各點對映到細週期之第一根(firstIndex)或最後一根(lastIndex)之根序(陣列之索引 0 ~ 2^32 − 2、嚴格遞增、長度 = 粗週期之點數); 未給回 null
 let readIndexMap = (rd, key, nCoarse) => {
-    let F = strictArr(rd, key, (v, name) => readIntsIn(v, name, { use: 'index' }, 'an integer from 0 to 4294967294'), 'an array of non-negative integers')
+    let F = strictArr(rd, key, (v, name) => readIntsIn(v, name, { use: 'index' }, 'an integer from 0 to 4294967294'), 'an array of integers from 0 to 4294967294')
     if (F === null) {
         return null
     }

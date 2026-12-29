@@ -17,9 +17,9 @@ A method library for evaluating trends and turning points of price series: truth
 - 適用:對價格序列求事後之「真值趨勢」(分段線性)與六種轉折,作為研究時之標準答案
 - 適用:把開高低收等序列展開成特徵軸(值、速度、加速度、轉向率),並建立「其後 H 根內有某轉折」或「其後先觸及上方或下方」之目標
 - 適用:以簡單基準(近 S 期報酬、收盤對均線)比較新量,再把檢定結果整理成附穩定等級之條件目錄
-- 適用:把自備之分數(正為看漲、負為看跌)以歷史資料定成各級之表,當下查得方向、先達幾倍止損距離之機率、平均結果與所需根數;已自行估得漂移(每根之期望漲跌)與波動者,直接換算同樣各量
+- 適用:把自備之分數(正為看漲、負為看跌)以歷史資料定成各級之表,當下查得方向、先達幾倍止損距離之機率、平均結果與所需根數;已自行估得漂移(每根之期望漲跌)與波動者,直接換算同樣各量;其後之波動可由近期長短視窗之波動推估(只有大小,不含方向)
 - 不適用:AUC、滾動位階、循環位移之檢定、族內校正與分級機率之擬合請用 w-statistic;技術指標之計算請用 w-data-trade
-- 不適用:即時預測或下單訊號(真值用到未來之資料,只作標準答案;`estimateMove` 只查使用端自己定出之表,`driftMove` 只換算使用端自己估得之漂移,本套件不附任何分數、係數或機率);策略之回測請用 w-trade-backtest
+- 不適用:即時預測或下單訊號(真值用到未來之資料,只作標準答案;`estimateMove` 只查使用端自己定出之表,`estimateVol` 只代入使用端自己定出之式,`driftMove` 只換算使用端自己估得之漂移,本套件不附任何分數、係數或機率);策略之回測請用 w-trade-backtest
 
 ## API 一覽
 <!-- wpt:api:start files=WTradeTrend.mjs -->
@@ -51,6 +51,8 @@ A method library for evaluating trends and turning points of price series: truth
 | fitMove | data, [opt], [opt.edges], [opt.minCount] | 以一段資料定各級分數之方向與幅度之表(各級先達各倍數止損距離之比例、結果之平均與所需根數) |
 | estimateMove | model, score | 由當下之分數推估方向、幅度、機率與所需根數(查fitMove所定之表) |
 | driftMove | drift, vol, stop, [opt], [opt.multiples], [opt.decay] | 由漂移(每根之期望漲跌)與波動換算方向、先達各倍數止損距離之機率、結果之平均與所需根數 |
+| fitVol | data, windows, horizon, [opt], [opt.minLongest] | 以一段資料定波動之推估式：由近期各視窗之波動，推估其後數根之平均波動 |
+| estimateVol | model, close | 由收盤推估各根其後之波動(代入fitVol所定之式) |
 | baseReturn | close, window | 計算簡單基準一：近S期報酬 |
 | baseMaRatio | close, window | 計算簡單基準二：收盤對S期均線 |
 | baseReturnFlat | close, window | 計算無趨勢目標之簡單基準：近S期報酬(baseReturn)之以零為中心之偏離 |
@@ -140,8 +142,78 @@ console.log(f.reach.map((v) => v.toFixed(3)), f.reward.map((v) => v.toFixed(3)),
 - **前提**:連續時間、每根之波動固定、不限期限、不計成本、不計跳空越過界線之超出。波動相對於止損距離不小時,一根即可能越過界線,與逐根之實際結果有差。以逐根獨立之常態報酬、只看收盤是否越過界線之模擬(漂移為波動之 0.05 倍、倍數 2)為例:止損距離為波動之 1、2、3、10 倍時,實際根數約為換算值之 2.2、1.5、1.3、1.1 倍。
 - **每根之平均結果恆為漂移**(漂移不消退時):`reward` × 止損距離 ÷ `bars` = |漂移|,與止損距離、倍數怎麼設無關;兩者只改變機率與輸贏大小之搭配,以及交易次數(成本)。此性質只在上一點之前提下成立,給了 `opt.decay` 即不成立。
 - **何時改用別的函數**:有期限,或分數與其後漲跌之關係寫不成漂移者,用 `touchReward`、`fitMove`、`estimateMove`(見〈條件之判定與分級〉〈一〉第 9 點)。能用本函數者,亦須以 `touchReward` 於自己之資料量得之實際比例與根數核對,相符才可採用。
-- **本套件不附任何係數**:漂移與波動由使用方只以當根及其以前之資料估計;有沒有漂移由使用方以對照檢定,並於時間上不重疊之資料重驗。漂移估錯則結果全錯。
+- **本套件不附任何係數**:漂移與波動由使用方只以當根及其以前之資料估計(波動可用下一節之 `fitVol`、`estimateVol`);有沒有漂移由使用方以對照檢定,並於時間上不重疊之資料重驗。漂移估錯則結果全錯。
 - **精度與超出範圍者**:不給 `opt.decay` 者四個量皆有相對精度;給 `opt.decay` 者為數值解,機率之絕對誤差、根數之相對誤差在 1e-6 內,`reward` 只有絕對精度。下列情形不拋錯,只影響該倍數,`side` 仍為漂移之號:①給 `opt.decay` 而漂移極強(|漂移| × (1 + m) × 止損距離 ÷ 波動² 大於 500;消退極慢或極快者除外,見函數說明)、或 m × 止損距離溢位或下溢為 0 者,四個量為 `NaN`;②平均根數大於 1.8e308 者 `bars` 為 `Infinity`,小於 5e-324 者為 0。
+
+### 由近期之波動推估其後之波動(`fitVol`、`estimateVol`)
+以自己之歷史收盤定出「近期各視窗之波動 ⇒ 其後數根之平均波動」之式,再代入當下之收盤;所得可作 `driftMove` 之波動,或用以定止損距離:
+```js
+import WTradeTrend from 'w-trade-trend'
+
+let W = WTradeTrend
+
+//合成之收盤 4,000 根: 波動會聚集(大漲大跌之後多半仍大), 方向隨機
+let seed = 1
+let rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+let level = 0
+let price = 100
+let close = Array.from({ length: 4000 }, () => {
+    level = 0.97 * level + 0.8 * (rnd() - 0.5)
+    price *= Math.exp(0.04 * Math.exp(level) * (rnd() - 0.5))
+    return price
+})
+
+//定式: 只用前 2,000 根; 由近 5、20、60 根之波動推估其後 10 根之波動
+let fit = (windows) => W.fitVol([{ close, lo: 0, hi: 2000 }], windows, 10)
+let model = fit([5, 20, 60])
+console.log(model.count, model.coefs.map((v) => v.toFixed(2)), model.smear.toFixed(2)) //計入之根數、各視窗之係數、校正之倍數
+// => 1930 [ '0.60', '0.10', '0.02' ] 1.68
+
+//代入: 模型可先以 JSON 保存; 各根之值只用當根及其以前之收盤
+let vol = W.estimateVol(JSON.parse(JSON.stringify(model)), close)
+
+//比較: 一律於時間上不重疊之其後 2,000 根看是否優於單一視窗
+//  損失 = 比值 − ln 比值 − 1 之平均, 比值 = 其後 10 根之實際變異 ÷ 推估變異; 愈小愈好, 0 為完全相符
+//  資料有缺值或連續平盤者, 須略去推估為 NaN 與比值為 0 之根, 且各推估只比共同可算之根
+let loss = (v) => {
+    let sum = 0
+    for (let i = 2000; i < 3990; i++) {
+        let real = 0
+        for (let k = i + 1; k <= i + 10; k++) {
+            real += Math.log(close[k] / close[k - 1]) ** 2 / 10
+        }
+        let q = real / v[i] ** 2
+        sum += q - Math.log(q) - 1
+    }
+    return (sum / 1990).toFixed(3)
+}
+let recent = (n) => W.estimateVol({ windows: [n], minLongest: n, base: 0, coefs: [1] }, close) //近 n 根之波動, 不作推估(式子見下)
+console.log(loss(vol)) //三個視窗
+// => 0.638
+console.log([5, 20, 60].map((n) => loss(W.estimateVol(fit([n]), close)))) //只用單一視窗定式
+// => [ '0.642', '0.833', '1.341' ]
+console.log([5, 20, 60].map((n) => loss(recent(n)))) //直接沿用近 n 根之波動
+// => [ '1.286', '1.162', '1.739' ]
+
+//交給 driftMove: 不可算之根為 NaN, 先判斷; 漂移 −0.1%、止損距離為波動之 2 倍
+let v = vol[close.length - 1]
+if (v > 0) {
+    let e = W.driftMove(-0.001, v, 2 * v, { multiples: [1, 2] })
+    console.log(v.toFixed(4), e.side, e.reach.map((p) => p.toFixed(3)))
+    // => 0.0076 -1 [ '0.628', '0.515' ]
+}
+```
+
+- **式子**:ln V = `base` + Σ `coefs[k]` × ln v(`windows[k]`);v(n) 為近 n 根(含當根)對數漲跌平方之平均(不減平均),V 為其後 `horizon` 根者,`estimateVol` 回傳 √V。它只讀模型之 `windows`、`minLongest`、`base`、`coefs` 四欄,故上例之 `base` 0、`coefs` [1] 即直接取近 n 根之波動。各視窗彼此相關,個別係數可為負,不單獨解讀。
+- **輸入**:`close` 為各根之收盤(須 > 0;非有效數字為缺值),定式之各序列與代入時之收盤須為同一種根(例如皆為日線)。`lo`(含)至 `hi`(不含)為定式之範圍,皆必給:`hi` 及其以後之收盤不影響結果,`lo` 以前之收盤可供近期之視窗使用。`horizon` 為其後之根數,取所要推估之期間。各視窗與其後 `horizon` 根皆可算之根才計入,計入之根數不多於視窗之個數加 1 者拋錯。
+- **結果之單位**:每根對數漲跌之標準差(0.02 約為 2%),為其後 `horizon` 根平均「每一根」之波動,不是年化值,也不是 `horizon` 根合計之波動;n 根合計者約為其 √n 倍(各根漲跌不相關時)。
+- **交給 `driftMove`**:可直接作其 `vol`(為 `NaN` 者除外)。兩者口徑不同(對數漲跌與對收盤之比例),每根波動 0.5%、2%、5%、10% 時,後者大約多出其值之 0.002%、0.03%、0.2%、0.8%;每根波動大於 5% 而須更準者,以 √(e^(2s²) − e^(s²)) 換算(s 為本函數之值;對數漲跌為常態時)。`driftMove` 假設波動固定且不限期限,`horizon` 宜與其所得之 `bars`(所需根數)相近。
+- **視窗怎麼選**:彼此差數倍(如 5、20、60);太接近者係數之誤差大,各視窗之波動恆成比例者拋錯。**最短者宜取 5 根以上**:視窗內之漲跌全為 0 即不可算,視窗為 1 根時,當根之漲跌碰巧極小也使推估大幅偏低。以合成資料量得(最短視窗依序為 1、2、5、10 根,另兩個視窗為 30、180 根):漲跌為 0 之根佔一成時,不可算之根佔 10%、1.2%、0%、0%,佔三成時佔 30%、9%、0.3%、0.01%;當根之漲跌改為百萬分之一時,推估之波動變為原來之 0.17、0.87、0.97、0.99 倍(中位數)。
+- **何時為 `NaN`**:視窗內有缺值、某視窗之漲跌全為 0、歷史不足、結果超出浮點範圍。近 n 根之漲跌需 n + 1 個收盤:以 N 為最長之視窗,首個可算者為索引 N,一個缺值使其本身與其後 N 根皆不可算。歷史較短者可給 `opt.minLongest`(預設為最長之視窗,須大於次長之視窗):漲跌之根數達此數即以現有之根數計,上述之 N 改為此數;此值隨模型帶到 `estimateVol`。
+- **校正**:方法為多視窗之對數變異迴歸(HAR 類)。由對數還原所得者為典型值,較平均之變異小,故以 `smear`(定式之資料上「實際變異 ÷ 未校正之推估變異」之平均)校正,已含於 `base`;要典型值者將結果除以 √`smear`。
+- **多條序列**合併為同一式,每根之權重相同,故長者之影響大;各序列之波動水準相差很大者宜各自定式。
+- **限制**:①相鄰各根之視窗與其後之根彼此重疊,`count` 不是獨立樣本數,不可據以計算係數之誤差;②`smear` 受少數其後變異極大之根影響;③波動之水準改變時(全部漲跌放大 c 倍),推估之波動只放大 c^(係數之和) 倍,係數之和小於 1 者偏向定式時之水準。新資料上「實際變異 ÷ 推估變異」之平均明顯偏離 1 時,須重新定式。
+- **本套件不附任何係數**:係數由使用方以自己之資料定出,並如上例於時間上不重疊之資料比較,優於單一視窗才採用。結果只描述波動之大小,不含方向。
 
 #### Example:
 > **Link:** [[dev source code](https://github.com/yuda-lyu/w-trade-trend/blob/master/g.mjs)]
@@ -193,11 +265,12 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 | 雙段之變化率 | `twoSegmentRate(axes, opt)` | 後段與前段之各軸平均之歐氏距離 |
 | 目標 | `eventWithin(flags, horizon)`、`touchBalance(bars, horizon, opt)`、`touchFirst(bars, horizon, opt)`、`touchReward(bars, side, stop, horizon, opt)` | 其後 H 根內有事件;其後之價格碰觸(計根數);其後先觸及上方(1)或下方(0)(看先後,與 `touchBalance` 同一 σ,兩者不得互代);照呼叫端所給之方向與止損距離,其後先達 m 倍止損距離(1)、先碰止損(−1)或期滿(0),並給以止損距離為單位之結果與所需根數(同一根兩側皆觸及以碰止損計,`touchFirst` 於此為 `NaN`) |
 | 方向與幅度之推估 | `fitMove(data, opt)`、`estimateMove(model, score)`、`driftMove(drift, vol, stop, opt)` | 分數之號為方向、絕對值分級:`fitMove` 於一段資料定各級之表(先達、先碰止損之比例由 w-statistic `fitGradeProbs`、結果與所需根數之平均由 `fitGradeMeans` 計算),分數與 `touchReward` 所用之方向不同號即拋錯(防錯開一根);`estimateMove` 以當下之分數查表,分數為 0 或缺值者不出手。模型只含有限數,可存為 JSON。用法與三項限制見〈條件之判定與分級〉〈一〉第 9 點。`driftMove` 不查表:由使用端估得之漂移、波動與止損距離換算同樣四個量(機率與根數由 w-statistic `firstPassage` 計算;不限期限;漂移會消退者給 `opt.decay`),用法與前提見〈由漂移與波動換算〉 |
+| 波動之推估 | `fitVol(data, windows, horizon, opt)`、`estimateVol(model, close)` | 由近期各視窗之波動推估其後數根之平均波動:`fitVol` 於一段資料定式(對數變異之最小平方,由 w-statistic `regMpLine` 計算;由對數還原之偏差已校正),`estimateVol` 代入收盤得各根之值(只用當根及其以前)。模型只含有限數,可存為 JSON。用法、視窗之選法與限制見〈由近期之波動推估其後之波動〉 |
 | 簡單基準 | `baseReturn(close, window)`、`baseMaRatio(close, window)`、`baseReturnFlat(close, window)`、`baseMaFlat(close, window)` | 近 S 期報酬;收盤對 S 期均線;後二者為其以零為中心之偏離 −\|ln(比)\|,供「無趨勢」之目標用(以序列自身之中位折疊之基準於持續之漲勢中失準,基準點須為目標定義上之零點) |
 | 條件目錄 | `stabilityLevel(segments)`、`makeEntry(fields)`、`LEVELS`、`HORIZON_KINDS`、`USES` | 穩定等級(發現段須通過且經族內校正;方向相反之通過段 ⇒ none、`conflict: true`);目錄之一條 |
 | 對照(價格序列之重抽) | `flipFlags(n, opt)`、`flipBars(bars, flags, opt)` | 保漂移之正負號重抽:旗標為 1 之根其對數報酬 r 改為 2μ − r(開高低收一併鏡射;主動買量改為成交量 − 主動買量;成交量不變);各根以機率 1/2 獨立反號時漂移保留(μ 取預設)、各根偏離漂移之方向與其前後之關係被打亂(幅度、成交量及兩者之關係保留),作為「方向無訊號」之對照;目標由事後真值而來者之檢定須以此整條重算(見〈條件之判定與分級〉〈一〉第 6 點)。`flipFlags` 產生可播種之旗標(`opt.seed`,亂數為 wsemi `pseudoRandom` 之 MT19937;或自給 `opt.rng`),旗標亦可由呼叫端另給;多個標的共用同一份旗標可保留同一時刻之同步 |
 
-**一般統計歸 w-statistic,本套件不轉匯出**:AUC(`rocAuc`)、滾動位階(`rollingRank`)、滾動相關(`rollingCorr`、`rollingCorrMean`)、段之對齊(`trimRange`)、循環位移之檢驗(`shiftCapacity`、`makeShifts`、`shiftAuc`、`shiftMeanDiff`)、族內校正(`familyMaxZ`)、單尾 p(`oneTailP`)、分級與機率函數(`gradeQuantile`、`gradeCount`、`gradeCell`、`fitGradeProbs`、`evalGradeProbs`)、分級之平均(`fitGradeMeans`)、首次到達之機率與平均步數(`firstPassage`)、分段線性回歸(`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`)請自 w-statistic 匯入。
+**一般統計歸 w-statistic,本套件不轉匯出**:AUC(`rocAuc`)、滾動位階(`rollingRank`)、滾動相關(`rollingCorr`、`rollingCorrMean`)、段之對齊(`trimRange`)、循環位移之檢驗(`shiftCapacity`、`makeShifts`、`shiftAuc`、`shiftMeanDiff`)、族內校正(`familyMaxZ`)、單尾 p(`oneTailP`)、分級與機率函數(`gradeQuantile`、`gradeCount`、`gradeCell`、`fitGradeProbs`、`evalGradeProbs`)、分級之平均(`fitGradeMeans`)、首次到達之機率與平均步數(`firstPassage`)、多變數之直線迴歸(`regMpLine`)、分段線性回歸(`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`)請自 w-statistic 匯入。
 
 ## Parameters
 
@@ -206,7 +279,7 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 - **事件旗標、位置、時刻、段之結構**之元素無效即拋錯(帶索引;整數欄以 wsemi `iseint` 判定);收盤之有效數字須 > 0、方向須為 −1、0、1,否則拋錯。
 - **opt** 各鍵分兩類:
   - 調校值(`window`、`turnN`、`n`、`m`、`count`、`volWindow`、`q`、`minSlope`、`minR2`、`minLen`):給了而非預期者改用預設,`opt.debug` 為 `true` 時警告(交 `opt.funLog`,否則 `console.warn`)。同一函數同一鍵之警告於每個行程只出現一次(其後之呼叫不再提示,換用別的 `opt.funLog` 亦同);全行程至多記 256 種,與其他自有套件共用。
-  - 嚴格鍵(決定對齊、樣本集合、口徑、模式之 `firstIndex`、`lastIndex`〔`trendStates`、`turningPoints`;二者擇一,同時給了即拋 `invalid opt.lastIndex: must be omitted when opt.firstIndex is given`(先於 `n` 之檢測);兩鍵皆未給而給 `n`(不論其值,含無效值)拋 `invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`;`lastIndex` 之長度、非負整數、嚴格遞增之規則同 `firstIndex`〕、`n`〔`trendStates`;`turnTarget` 轉交此三鍵〕、`maxAge`、`signed`、`signedMid`、`labels`、`kinds`、`dirAxis`、`direction`、`lambda`、`seed`、`rng`〔`flipFlags`;二者擇一〕、`mu`〔`flipBars`〕、`multiples`〔`touchReward`、`driftMove`;嚴格遞增之正數、至少 1 個〕、`decay`〔`driftMove`;正數〕、`edges`〔`fitMove`;嚴格遞增之正數,空陣列為不分級〕、`minCount`〔`fitMove`〕):給了而無效即拋錯;有嚴格鍵之函數於 opt 給了而非一般物件時拋 `invalid opt: must be a readable object`,只有調校值之函數則視為未給;嚴格鍵先於調校值讀取。
+  - 嚴格鍵(決定對齊、樣本集合、口徑、模式之 `firstIndex`、`lastIndex`〔`trendStates`、`turningPoints`;二者擇一,同時給了即拋 `invalid opt.lastIndex: must be omitted when opt.firstIndex is given`(先於 `n` 之檢測);兩鍵皆未給而給 `n`(不論其值,含無效值)拋 `invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`;兩鍵之元素皆為 0～4294967294 之整數、嚴格遞增,長度等於粗週期之點數〕、`n`〔`trendStates`;`turnTarget` 轉交此三鍵〕、`maxAge`、`signed`、`signedMid`、`labels`、`kinds`、`dirAxis`、`direction`、`lambda`、`seed`、`rng`〔`flipFlags`;二者擇一〕、`mu`〔`flipBars`〕、`multiples`〔`touchReward`、`driftMove`;嚴格遞增之正數、至少 1 個〕、`decay`〔`driftMove`;正數〕、`edges`〔`fitMove`;嚴格遞增之正數,空陣列為不分級〕、`minCount`〔`fitMove`〕、`minLongest`〔`fitVol`;大於次長之視窗而不大於最長之視窗之整數〕):給了而無效即拋錯;有嚴格鍵之函數於 opt 給了而非一般物件時拋 `invalid opt: must be a readable object`,只有調校值之函數則視為未給;嚴格鍵先於調校值讀取。
 - **例外**:`flipBars` 之價格欄(開高低收)不收缺值(重抽之路徑以前一根之收遞推,且反號時高低互換),元素須為有限正數,否則拋錯並帶索引;其成交量與主動買量依慣例:非有效數字為缺值、負值拒收。
 - **輸出**一律為一般陣列(缺值為 `NaN`;不含 −0)。
 - 數值計算:視窗之平均以 2 之冪縮放後以 simple-statistics 之 `sum`(經 w-statistic 之 `simpleStatistics`)補償加總;距離以最大絕對值縮放後補償加總;單一量級之極大、極小不溢位,範圍見下一點。
@@ -215,7 +288,8 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
   - `spread3`、`spreadOhlc`、`spreadRecent` 之起訖差與幅度為兩值之差:一正一負且接近 1.8e308 者得 `±Infinity`,其後之函數視為缺值。
   - 視窗之平均(`touchBalance` 之 σ、`baseMaRatio`、`twoSegmentRate`):同一視窗內之極大值正負相消而只剩極小值、兩者之量級差逾約 1e310 者,剩餘之極小值失準或得 0。
   - `driftMove`:漂移、波動、止損距離、倍數合起來使平均根數小於約 1e-308 者,`bars` 與 `reward` 只剩絕對精度;其餘超出範圍之情形見〈由漂移與波動換算〉。
-- **耗時**:`driftMove` 不給 `opt.decay` 時每個倍數約數微秒,給 `opt.decay` 時為數值解,每個倍數多為 1 毫秒以內,漂移極強者可達數十毫秒,逐根大量換算者宜留意。`trendSegments`(`trendOf`)隨點數之平方成長(點數加倍約為 4 倍),未給 `opt.lambda` 時為求懲罰至多重算約 49 次;同步執行,長序列宜先聚合為較粗之週期。其餘函數隨根數(乘以視窗或期限之根數)線性成長。
+  - `touchReward`:倍數 × 止損距離溢位或下溢為 0 者,該倍數之各量為 `NaN`,其餘倍數照給。
+- **耗時**:`driftMove` 不給 `opt.decay` 時每個倍數約數微秒,給 `opt.decay` 時為數值解,每個倍數多為 1 毫秒以內,漂移極強者可達數十毫秒,逐根大量換算者宜留意。`fitVol`、`estimateVol` 隨根數乘以各視窗根數之和線性成長:視窗為 5、20、200、2,000 根時,1 萬、5 萬、20 萬根之 `fitVol` 約 0.15、0.7、2.7 秒,`estimateVol` 約 0.08、0.4、1.7 秒(一般桌上型電腦);行程之記憶體用量約 0.15、0.4、1 GB。`trendSegments`(`trendOf`)隨點數之平方成長(點數加倍約為 4 倍),未給 `opt.lambda` 時為求懲罰至多重算約 49 次;同步執行,長序列宜先聚合為較粗之週期。其餘函數隨根數(乘以視窗或期限之根數)線性成長。
 
 ## 條件之判定與分級(做法與已檢定之實例)
 
@@ -280,7 +354,7 @@ let score = rollingRank(x, { window: 180 }).map((r) => 2 * r - 1)
 
 //②止損距離(對收盤之比例): 只用當根及其以前之資料; 例: 近 42 根之平均 (高 − 低) ÷ 收 之 2 倍
 let bars = { high, low, close }
-let stop = W.touchBalance(bars, 1).sigma.map((v) => 2 * v)
+let stop = W.touchBalance(bars, 1).sigma.map((v) => (v > 0 ? 2 * v : NaN))
 
 //③定表: 發現段 [a0, a1); 期限會用到其後 H 根, 故 a1 之後 H 根內不可屬於確認段
 let fit = (s) => W.fitMove([{ score: s, result: W.touchReward(bars, s.map((v) => Math.sign(v)), stop, H), lo: a0, hi: a1 }])
@@ -293,13 +367,15 @@ console.log(top(model), nul.filter((v) => v >= top(model)).length, nul.length)
 
 //⑤當下: 查表; 模型可先以 JSON 保存
 let e = W.estimateMove(JSON.parse(JSON.stringify(model)), score[close.length - 1])
-if (e.side !== 0) {
+let u = stop[close.length - 1]
+if (e.side !== 0 && u > 0) {
     let c = close[close.length - 1]
-    let u = stop[close.length - 1]
     console.log(e.side, e.reach, e.reward, e.bars) //方向、各倍數之先達比例、結果之平均、所需根數
     console.log(c * (1 - e.side * u), e.multiples.map((m) => c * (1 + e.side * m * u))) //止損價、各倍數之目標價
 }
 ```
+
+平盤段(近 42 根各根之高皆等於低,`sigma` 為 0)無從定出止損距離,上例以 `NaN` 表示:這些根不計入表,當下遇之亦不出手。`touchReward` 之 `stop` 只收正數與缺值,給 0 即拋錯。
 
 分數與其後漲跌之關係能寫成漂移(每根之期望漲跌)且不限期限者,可改以 `driftMove` 換算而不必定表,前提與限制見〈用法〉之〈由漂移與波動換算〉;漂移是否存在、換算值與 `touchReward` 之實際比例是否相符,仍依第 9 點之對照與核對。
 
@@ -462,13 +538,17 @@ let score = bars.map((_, i) => (i < 1080 ? NaN : (a[i] + b[i] + (1 - c[i])) / 3)
 
 ## Tests
 
-`npm test`(`test/unit-*.test.mjs`;合成資料,不連網、不讀外部資料)。`trendSegments` 以移入前之參考實作之凍結副本(`test/tools/trendSegOrig.mjs`)對照非退化輸入之切法與方向,以兩趟法之直接回歸與窮舉切法(`test/tools/refTrend.mjs`)為獨立參考解;`unit-causal` 驗特徵類函數只用當根及其以前之資料;`unit-integration` 驗本套件之輸出交給 w-statistic 之接縫。
+`npm test`(`test/unit-*.test.mjs`;合成資料,不連網、不讀外部資料)。`trendSegments` 以移入前之參考實作之凍結副本(`test/tools/trendSegOrig.mjs`)對照非退化輸入之切法與方向,以兩趟法之直接回歸與窮舉切法(`test/tools/refTrend.mjs`)為獨立參考解;`unit-causal` 驗特徵類函數只用當根及其以前之資料;`unit-integration` 驗本套件之輸出交給 w-statistic 之接縫;`unit-readme` 執行本檔〈用法〉之範例並比對所註之輸出。
 
 ## Breaking changes
 
 ### `opt.firstIndex`、`opt.lastIndex` 之元素須為陣列之索引
 
-`trendStates`、`turningPoints`、`turnTarget` 之 `opt.firstIndex`、`opt.lastIndex`,其元素超過 4294967294(陣列索引之上限)者一律拋錯;前一版之 `turningPoints` 會接受而回傳不可能存在之位置.元素無效之訊息由 `invalid opt.firstIndex[<索引>]: must be a non-negative integer` 改為 `invalid opt.firstIndex[<索引>]: must be an integer from 0 to 4294967294`(`opt.lastIndex` 同);比對此訊息者須改.
+`trendStates`、`turningPoints`、`turnTarget` 之 `opt.firstIndex`、`opt.lastIndex`,其元素超過 4294967294(陣列索引之上限)者一律拋錯;前一版之 `turningPoints` 會接受而回傳不可能存在之位置.元素無效之訊息由 `invalid opt.firstIndex[<索引>]: must be a non-negative integer` 改為 `invalid opt.firstIndex[<索引>]: must be an integer from 0 to 4294967294`(`opt.lastIndex` 同);該鍵一經讀取即拋錯者(存取器)之訊息由 `must be an array of non-negative integers` 改為 `must be an array of integers from 0 to 4294967294`.比對此二訊息者須改.
+
+### `touchReward` 之目標距離溢位或下溢為 0 者為 `NaN`
+
+倍數 × 止損距離不是有限正數時(如止損距離 5e-324 之 0.5 倍),該倍數之 `outcome`、`reward`、`bars` 為 `NaN`;前一版於下溢為 0 時,價格未動即記為達到.其餘倍數與一般大小之輸入不變.
 
 ### `groupRuns` 之鍵 −0 記為 0
 

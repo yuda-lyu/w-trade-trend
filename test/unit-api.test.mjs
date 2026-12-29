@@ -11,6 +11,7 @@ let SEG3 = { segs: [{ a: 0, b: 3, dir: 1 }, { a: 3, b: 5, dir: 0 }, { a: 5, b: 8
 let Y40 = Array.from({ length: 40 }, (_, i) => Math.log(100 + i + (i % 3)))
 let BARS = { high: [11, 12, 13, 14], low: [9, 10, 11, 12], close: [10, 11, 12, 13] }
 let MOVES = [{ score: [0.9, 0.2], result: { multiples: [1], side: [1, 1], outcome: [[1, -1]], reward: [[1, -1]], bars: [[2, 1]] }, lo: 0, hi: 2 }]
+let VOLS = [{ close: [100, 102, 101, 104, 103, 103.5, 101, 102, 98, 101], lo: 0, hi: 10 }]
 
 //收 opt 之函數: [名稱, 呼叫(opt), 有無嚴格鍵]
 //有嚴格鍵者 opt 給了而非一般物件即拒(V4); 只有調校值者視為未給
@@ -34,6 +35,7 @@ let WITH_OPT = [
     ['touchReward', (o) => NAMED.touchReward(BARS, [1, 0, -1, 1], [0.1, 0.1, 0.1, 0.1], 1, o), true],
     ['fitMove', (o) => NAMED.fitMove(MOVES, o), true],
     ['driftMove', (o) => NAMED.driftMove(0.003, 0.02, 0.05, o), true],
+    ['fitVol', (o) => NAMED.fitVol(VOLS, [1, 3], 1, o), true],
     ['flipFlags', (o) => NAMED.flipFlags(3, o), true],
     ['flipBars', (o) => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], o), true],
 ]
@@ -41,7 +43,7 @@ let WITH_OPT = [
 
 describe('unit-api', function() {
 
-    it('A1 入口只有具名匯出(38 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
+    it('A1 入口只有具名匯出(40 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
         //規格: 帳本 A1(建置入口只用具名匯出; 整組以 import * as 取用)
         let names = Object.keys(NAMED).sort()
         assert.ok(!('default' in NAMED))
@@ -58,7 +60,7 @@ describe('unit-api', function() {
         }, TypeError)
         assert.deepStrictEqual(names, [
             'HORIZON_KINDS', 'KINDS', 'LEVELS', 'TURN_TYPES', 'USES',
-            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateMove', 'eventFlags', 'eventWithin', 'fitMove', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
+            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateMove', 'estimateVol', 'eventFlags', 'eventWithin', 'fitMove', 'fitVol', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
             'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'touchFirst', 'touchReward', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turnTarget', 'turningPoints', 'twoSegmentRate',
         ].sort())
     })
@@ -121,6 +123,7 @@ describe('unit-api', function() {
             [() => NAMED.fitMove(MOVES, { minCount: SECRET }), 'invalid opt.minCount: must be a non-negative integer'],
             [() => NAMED.driftMove(0.003, 0.02, 0.05, { multiples: SECRET }), 'invalid opt.multiples: must be an array'],
             [() => NAMED.driftMove(0.003, 0.02, 0.05, { decay: SECRET }), 'invalid opt.decay: must be a positive number'],
+            [() => NAMED.fitVol(VOLS, [1, 3], 1, { minLongest: SECRET }), 'invalid opt.minLongest: must be an integer greater than the second longest window (if any) and not greater than the longest window'],
         ]
         for (let [f, msg] of cases) {
             throwsMsg(assert, f, msg, SECRET)
@@ -136,8 +139,8 @@ describe('unit-api', function() {
         throwsMsg(assert, () => NAMED.touchBalance(BARS, 1, o2), 'invalid opt.direction: must be an array of -1, 0, 1 or missing values with the same length as bars', SECRET)
         let o4 = {}
         Object.defineProperty(o4, 'lastIndex', { get: thrower, enumerable: true })
-        throwsMsg(assert, () => NAMED.trendStates(SEG3, o4), 'invalid opt.lastIndex: must be an array of non-negative integers', SECRET)
-        throwsMsg(assert, () => NAMED.turnTarget(SEG3, 'B3', 1, o4), 'invalid opt.lastIndex: must be an array of non-negative integers', SECRET)
+        throwsMsg(assert, () => NAMED.trendStates(SEG3, o4), 'invalid opt.lastIndex: must be an array of integers from 0 to 4294967294', SECRET)
+        throwsMsg(assert, () => NAMED.turnTarget(SEG3, 'B3', 1, o4), 'invalid opt.lastIndex: must be an array of integers from 0 to 4294967294', SECRET)
         //調校值之存取器拋錯: 取預設
         let o3 = {}
         Object.defineProperty(o3, 'window', { get: thrower, enumerable: true })

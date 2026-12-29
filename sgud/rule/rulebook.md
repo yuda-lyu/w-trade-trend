@@ -57,11 +57,12 @@
 - 收錄底線:**發現段通過且經族內校正**,且至少兩段同方向通過 ⇒ 收;**任一段方向相反而通過 ⇒ 不收(none)並標 conflict**(審計 F5,原則 3 衝突收嚴).標穩定等級(三段 / 兩段 / 線索〔另列一區,不收錄〕).
 - 不以倍數之高低為收錄條件;含定義成分者照收,但歸於用途`state`.
 
-### M7 推估機率函數(在 w-statistic;方向與幅度之表為本套件之 E1、E2,由漂移換算為 E3)
+### M7 推估機率函數(在 w-statistic;方向與幅度之表為本套件之 E1、E2,由漂移換算為 E3,波動之推估為 E4、E5)
 
 - 條件以門檻化之位階表達;各級之機率 = 發現段之實際比例;檢核級序、校準、Brier 技巧分數;用級不用絕對機率;格內樣本 < 30 者退回基本比例.
 - 同時要方向、幅度、機率、時間者用`fitMove`、`estimateMove`(E1、E2):比例與平均之計算仍在 w-statistic,本套件只負責分數之號與結果之對位、分級、合併為一表.
 - 關係已能寫成漂移(每根之期望漲跌)且不限期限者用`driftMove`(E3):不必每一級各有足夠之根數,止損距離與倍數可任意換;代價為依賴 E3 之前提,須以`touchReward`之實際比例核對.機率與步數之公式仍在 w-statistic.
+- 其後波動之大小用`fitVol`、`estimateVol`(E4、E5):只有大小,不含方向;所得可作`driftMove`之波動,或用以定`touchReward`之止損距離.迴歸之計算仍在 w-statistic.
 
 ## 二、軸(輸入空間)
 
@@ -81,7 +82,7 @@
 
 ### A1 匯出(`src/WTradeTrend.mjs`)
 
-- **建置入口只用具名匯出**(對應 w-package-tools R29:`umd`／`iife`／`cjs`／`amd` 之入口同時有 default 與具名匯出即建置失敗):入口 38 個具名匯出(原型移入之 28 個,另新增`baseReturnFlat`、`baseMaFlat`〔B3〕、`touchFirst`〔G4〕、`turnTarget`〔G5〕、`touchReward`〔G6〕、`fitMove`〔E1〕、`estimateMove`〔E2〕、`driftMove`〔E3〕、`flipFlags`〔R1〕、`flipBars`〔R2〕),無`export default`,亦不另組聚合物件;整組以`import * as W`取用,以套件名經 UMD 者取得同一組;一函數一檔(`src/<名>.mjs`,預設匯出),常數在`src/consts.mjs`;內部共用在`src/core/`(不匯出).
+- **建置入口只用具名匯出**(對應 w-package-tools R29:`umd`／`iife`／`cjs`／`amd` 之入口同時有 default 與具名匯出即建置失敗):入口 40 個具名匯出(原型移入之 28 個,另新增`baseReturnFlat`、`baseMaFlat`〔B3〕、`touchFirst`〔G4〕、`turnTarget`〔G5〕、`touchReward`〔G6〕、`fitMove`〔E1〕、`estimateMove`〔E2〕、`driftMove`〔E3〕、`fitVol`〔E4〕、`estimateVol`〔E5〕、`flipFlags`〔R1〕、`flipBars`〔R2〕),無`export default`,亦不另組聚合物件;整組以`import * as W`取用,以套件名經 UMD 者取得同一組;一函數一檔(`src/<名>.mjs`,預設匯出),常數在`src/consts.mjs`;內部共用在`src/core/`(不匯出).
 - 盤點:`git grep -n "export default" -- src/WTradeTrend.mjs` 應 0 筆.
 - **未檢測之函數不匯出**(審計 F4):原型之`prefix`、`fitRange`、`segmentKnots`、`segmentKnotsAvg`、`polyFit`、未檢之`trendSegments`不再匯出.
 - 測試:`unit-api` A1、A2.
@@ -91,7 +92,7 @@
 - 一般統計(AUC、滾動位階與相關、段之對齊、循環位移檢驗、族內校正、單尾 p、分級與機率函數、分段線性回歸)由 w-statistic 單一擁有;本套件**一律自 w-statistic 匯入、不另寫、不轉匯出**(理由:單一文件與單一議題出處;本套件之 API 不隨 w-statistic 之增減而變;UMD 只打包實際用到者).
 - 本套件內引用 w-statistic 一律`w-statistic/src/<名>.mjs`(公開之函數檔;不引用其`src/core/`).
 - 對應表(原型 50 個匯出 → 本套件或 w-statistic;名稱與簽名之差異)見分冊`sgud/rule/rulebook_map.md`.
-- 盤點:`rg -n "from 'w-statistic" src`(現況:`trendSegments.mjs` 3 處〔`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`〕、`core/num.mjs` 1 處〔`simpleStatistics`〕、`fitMove.mjs` 2 處〔`fitGradeProbs`、`fitGradeMeans`〕、`driftMove.mjs` 1 處〔`firstPassage`〕);`rg -n "prefix|fitRange|polyFit|Thomas" src` 應為 0.
+- 盤點:`rg -n "from 'w-statistic" src`(現況:`trendSegments.mjs` 3 處〔`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`〕、`core/num.mjs` 1 處〔`simpleStatistics`〕、`fitMove.mjs` 2 處〔`fitGradeProbs`、`fitGradeMeans`〕、`driftMove.mjs` 1 處〔`firstPassage`〕、`fitVol.mjs` 1 處〔`regMpLine`〕);`rg -n "prefix|fitRange|polyFit|Thomas" src` 應為 0.
 
 ### C1 輸入之檢測(全部入口;`src/core/check.mjs`;dspec〈輸入參數之檢測機制〉)
 
@@ -100,30 +101,30 @@
 - 陣列先逐元素讀取並複製(每元素只讀一次),其後只用副本.
 - 數值序列之非有效數字為缺值`NaN`、保留位置(主控裁示 B);事件旗標、位置、時刻、段之結構之元素無效即拋錯;值域類序列之有效數字超出值域即拋錯.
 - **有界之例外**(唯一):`flipBars`之價格欄(`open`、`high`、`low`、`close`)之缺值**拒收**(帶索引);理由與界線見 R2.其`volume`、`takerBuy`不在例外內(值域類:缺值`NaN`、負值拒收).
-- **opt 逐鍵分類**(dspec K3、V4、§11;審計 F6;盤點`rg -n "rd\.(strict|int|strictInt)\(|optNum\(rd|strictNum\(rd|strictBool\(rd|strictArr\(rd" src`,站點全集 37 列:調校值 16、嚴格鍵 18〔`firstIndex`、`lastIndex`共用一處(`src/core/segs.mjs`之`readIndexMap`,鍵名為參數),各供兩函數,計 21 個函數之鍵;`turnTarget`轉交`firstIndex`、`lastIndex`、`n`,不另讀〕、`src/core/check.mjs`之讀取函數本身 3):
+- **opt 逐鍵分類**(dspec K3、V4、§11;審計 F6;盤點`rg -n "rd\.(strict|int|strictInt)\(|optNum\(rd|strictNum\(rd|strictBool\(rd|strictArr\(rd" src`,站點全集 38 列:調校值 16、嚴格鍵 19〔`firstIndex`、`lastIndex`共用一處(`src/core/segs.mjs`之`readIndexMap`,鍵名為參數),各供兩函數,計 22 個函數之鍵;`turnTarget`轉交`firstIndex`、`lastIndex`、`n`,不另讀〕、`src/core/check.mjs`之讀取函數本身 3):
 
 | 類 | 鍵(函數) | 處置 |
 |---|---|---|
 | 調校值(16 站;視窗長度、段長與門檻) | `window`(normValue、normMaxAbs、speed、accel、buildAxes)、`turnN`(buildAxes)、`n`(turnRate)、`n`、`m`(twoSegmentRate)、`count`(spreadRecent)、`volWindow`(touchBalance、touchFirst)、`q`、`minSlope`、`minR2`、`minLen`(trendSegments、trendOf) | 給了而非預期改用預設;`opt.debug === true` 時經`opt.funLog`(否則`console.warn`)警告,不含值.**門檻類(q、minSlope、minR2)歸調校值之界線**:其值改變標準答案之鬆緊而不改變其定義與模式(審計 F6 之分類;外審 2026-12-03 提請明記) |
-| 嚴格鍵(18 站、21 個函數之鍵;對齊、樣本集合、口徑、模式、可重現性) | `multiples`(touchReward、driftMove;口徑:量哪幾個倍數)、`decay`(driftMove;口徑:漂移是否消退與其快慢)、`edges`(fitMove;口徑:分級之界)、`minCount`(fitMove;口徑:哪些級退回全體,同 w-statistic `fitGradeProbs`)、`seed`、`rng`(flipFlags;可重現性)、`firstIndex`(trendStates、turningPoints、turnTarget〔轉交〕;對齊,對映到粗點之第一根)、`lastIndex`(trendStates、turningPoints、turnTarget〔轉交〕;對齊,對映到粗點之最後一根;與`firstIndex`擇一,同時給了拋`invalid opt.lastIndex: must be omitted when opt.firstIndex is given`〔固定訊息、不含值;兩鍵各自通過檢測後才判,先於`n`之檢測;描述詞沿用本套件 R1 之擇一句式,wsemi 詞彙表 R-MSG-V19-01 無跨鍵之詞〕)、`n`(trendStates、turnTarget〔轉交〕;對齊;給`firstIndex`或`lastIndex`時必給且須大於其末值;兩者皆未給時不得給,給了〔不論其值,含無效值與讀取拋錯;只有`undefined`、`null`為未給;不檢`n`之值〕拋`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`)、`mu`(flipBars;鏡射之中心,口徑)、`maxAge`(spreadRecent;樣本集合)、`signed`(normValue;口徑)、`signedMid`、`labels`(spreadColumns;口徑、名稱)、`kinds`(buildAxes;輸出之軸)、`dirAxis`(twoSegmentRate;口徑)、`direction`(touchBalance;口徑)、`lambda`(trendSegments、trendOf;給了即改以固定懲罰分段,為模式與對照之口徑——給了而無效若靜默退回以 avgLen 求懲罰,對照序列即與實際序列不可比;外審 2026-12-03 指出後改) | 給了而無效即拋錯;函數有嚴格鍵者 opt 給了而非一般物件拋`invalid opt: must be a readable object`;只有調校值之函數(normMaxAbs、speed、accel、turnRate)視為未給.**有嚴格鍵與調校值之函數先讀嚴格鍵**(拋錯前不發調校值之警告;外審 F10) |
-| 共用鍵(全部收 opt 之 21 函數;wsemi `getOptReader`) | `debug`(恰為`true`才生效,其餘視為`false`)、`funLog`(函數;`debug`為`true`時才讀,非函數則`console.warn`) | 不拋錯;JSDoc 記於有調校值之函數.同一函數同一鍵之警告每個行程只一次,全行程至多 256 種(`getOptReader`之既有設計;README〈Parameters〉載明) |
+| 嚴格鍵(19 站、22 個函數之鍵;對齊、樣本集合、口徑、模式、可重現性) | `multiples`(touchReward、driftMove;口徑:量哪幾個倍數)、`decay`(driftMove;口徑:漂移是否消退與其快慢)、`edges`(fitMove;口徑:分級之界)、`minCount`(fitMove;口徑:哪些級退回全體,同 w-statistic `fitGradeProbs`)、`minLongest`(fitVol;樣本集合:歷史不足最長之視窗者至少幾根即計入)、`seed`、`rng`(flipFlags;可重現性)、`firstIndex`(trendStates、turningPoints、turnTarget〔轉交〕;對齊,對映到粗點之第一根)、`lastIndex`(trendStates、turningPoints、turnTarget〔轉交〕;對齊,對映到粗點之最後一根;與`firstIndex`擇一,同時給了拋`invalid opt.lastIndex: must be omitted when opt.firstIndex is given`〔固定訊息、不含值;兩鍵各自通過檢測後才判,先於`n`之檢測;描述詞沿用本套件 R1 之擇一句式,wsemi 詞彙表 R-MSG-V19-01 無跨鍵之詞〕)、`n`(trendStates、turnTarget〔轉交〕;對齊;給`firstIndex`或`lastIndex`時必給且須大於其末值;兩者皆未給時不得給,給了〔不論其值,含無效值與讀取拋錯;只有`undefined`、`null`為未給;不檢`n`之值〕拋`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`)、`mu`(flipBars;鏡射之中心,口徑)、`maxAge`(spreadRecent;樣本集合)、`signed`(normValue;口徑)、`signedMid`、`labels`(spreadColumns;口徑、名稱)、`kinds`(buildAxes;輸出之軸)、`dirAxis`(twoSegmentRate;口徑)、`direction`(touchBalance;口徑)、`lambda`(trendSegments、trendOf;給了即改以固定懲罰分段,為模式與對照之口徑——給了而無效若靜默退回以 avgLen 求懲罰,對照序列即與實際序列不可比;外審 2026-12-03 指出後改) | 給了而無效即拋錯;函數有嚴格鍵者 opt 給了而非一般物件拋`invalid opt: must be a readable object`;只有調校值之函數(normMaxAbs、speed、accel、turnRate)視為未給.**有嚴格鍵與調校值之函數先讀嚴格鍵**(拋錯前不發調校值之警告;外審 F10) |
+| 共用鍵(全部收 opt 之 22 函數;wsemi `getOptReader`) | `debug`(恰為`true`才生效,其餘視為`false`)、`funLog`(函數;`debug`為`true`時才讀,非函數則`console.warn`) | 不拋錯;JSDoc 記於有調校值之函數.同一函數同一鍵之警告每個行程只一次,全行程至多 256 種(`getOptReader`之既有設計;README〈Parameters〉載明) |
 
 - **dspec §11 之 K3 例外**:`firstIndex`、`lastIndex`(trendStates、turningPoints、turnTarget〔轉交〕)與`n`(trendStates、turnTarget〔轉交〕;turningPoints 不讀)屬「決定資料口徑」之類別(粗週期之結果對映到細週期之何根,改變標準答案之時點),故為給了而無效即拒之嚴格鍵;dspec 以類別定此例外、不逐鍵登記(主控 2026-12-10 裁示,Gitea #327).
 - 測試:`unit-api` C1a ~ C1d;各檔之檢測案.
 
 ### C2 因果(特徵類函數)
 
-- 建軸(`normValue`、`normMaxAbs`、`speed`、`accel`、`turnRate`、`buildAxes`)、基準(`baseReturn`、`baseMaRatio`、`baseReturnFlat`、`baseMaFlat`)、低頻取值(`spreadRecent`)、σ(`touchBalance`之`sigma`;`touchFirst`之 σ 同源)、`twoSegmentRate`:截短於第 K 根或改動第 K 根以後之輸入,其前之輸出不變.
-- 目標(`touchFirst`、`touchReward`)之標記刻意用到其後 H 根:截短或改動第 K 根以後之輸入,i <= K − 1 − H 之標記不變.`flipBars`為整段之合成對照(預設 μ 用整段資料),不是特徵,不在本條.
-- 測試:`unit-causal`(每函數一案;並驗其後有變);`baseReturnFlat`、`baseMaFlat`於`unit-baseFlat`、`touchFirst`於`unit-touchFirst`(各 C2 一案)、`touchReward`於`unit-touchReward`(G6e).
+- 建軸(`normValue`、`normMaxAbs`、`speed`、`accel`、`turnRate`、`buildAxes`)、基準(`baseReturn`、`baseMaRatio`、`baseReturnFlat`、`baseMaFlat`)、低頻取值(`spreadRecent`)、σ(`touchBalance`之`sigma`;`touchFirst`之 σ 同源)、`twoSegmentRate`、波動之推估(`estimateVol`;模型須由其前之資料定出):截短於第 K 根或改動第 K 根以後之輸入,其前之輸出不變.
+- 目標(`touchFirst`、`touchReward`)之標記刻意用到其後 H 根:截短或改動第 K 根以後之輸入,i <= K − 1 − H 之標記不變.`flipBars`為整段之合成對照(預設 μ 用整段資料),不是特徵,不在本條.`fitVol`之結果不受各序列之終點及其以後之收盤影響(其後之根跨過終點者不計),起點以前之收盤則供自變數使用.
+- 測試:`unit-causal`(每函數一案;並驗其後有變);`baseReturnFlat`、`baseMaFlat`於`unit-baseFlat`、`touchFirst`於`unit-touchFirst`(各 C2 一案)、`touchReward`於`unit-touchReward`(G6e)、`fitVol`與`estimateVol`於`unit-vol`(E4c、E5b).
 
 ### C3 數值計算(`src/core/num.mjs`、`src/core/axes.mjs`;dspec〈函數歸屬與數值計算來源〉二)
 
-- 視窗之平均(`touchBalance`之 σ、`baseMaRatio`之均線、`twoSegmentRate`之段平均)以 2 之冪縮放後以 simple-statistics `sum`(Kahan–Babuska;經 w-statistic 公開之`simpleStatistics`)補償加總,逐窗直接計算(不以全段之前綴和相減;審計 F21②).自寫之理由:w-statistic `arrMovingAverage` 略過無效元素、邊界截斷以實際點數平均,與「視窗含缺值即 NaN、不足 W 即 NaN」之定義不同.
+- 視窗之平均(`touchBalance`之 σ、`baseMaRatio`之均線、`twoSegmentRate`之段平均、`fitVol`與`estimateVol`之平均變異)以 2 之冪縮放後以 simple-statistics `sum`(Kahan–Babuska;經 w-statistic 公開之`simpleStatistics`)補償加總,逐窗直接計算(不以全段之前綴和相減;審計 F21②).自寫之理由:w-statistic `arrMovingAverage` 略過無效元素、邊界截斷以實際點數平均,與「視窗含缺值即 NaN、不足 W 即 NaN」之定義不同.
 - 距離以最大絕對值縮放後補償加總(`src/core/num.mjs`之`hypotOf`;不因平方溢位或下溢).不用`Math.hypot(...ds)`:展開參數有上限(15 萬軸即`RangeError`;外審 2026-12-03 指出).
 - 正規化之全距溢位時以半值計算;逐根差前,該根之視窗所需之輸入範圍(第 i − W + 1 − order ~ i 根)之量級 > 2^1020 者以 2^−3 縮放(比值不變;**縮放只依該範圍決定,不依全序列**,否則其後之極大值改變其前之輸出——外審 2026-12-03 指出);中點之和溢位時以半值相加.
 - 不輸出 −0(`touchBalance`之 net、`twoSegmentRate`之 sign、`baseReturnFlat`與`baseMaFlat`〔比恰為 1 時 −\|ln 1\| 為 −0,記為 0〕).
-- 測試:`unit-axes` X2e、X3c、X1a/X1b(中點);`unit-target` G3h;`unit-baseline` B2b;`unit-twoSegmentRate` F3c、F3b;`unit-baseFlat` B3d、B3f.
+- 測試:`unit-axes` X2e、X3c、X1a/X1b(中點);`unit-target` G3h;`unit-baseline` B2b;`unit-twoSegmentRate` F3c、F3b;`unit-baseFlat` B3d、B3f;`unit-vol` E5c.
 
 ### T1 `trendSegments`、T1b `trendOf`
 
@@ -194,10 +195,11 @@
 - **同一根兩側皆觸及以碰止損計**(保守;與 G4 之`NaN`刻意不同:G4 問方向有無區隔,丟掉不可知者;本函數問照此方向之平均結果,丟掉即高估).
 - `reward`以止損距離為單位:達到 m、碰止損 −1、期滿為 side × (第 H 根之收 − 收_i) ÷ 收_i ÷ stop_i;`bars`為結果出現於其後第幾根,期滿為 H.未計成本,**不計跳空越過止損價之額外損失**(JSDoc、README 載明).
 - `NaN`(三個量皆然):side 為 0 或缺值、stop 或收為缺值、**其後不足 H 根(即使較早已觸及;同 G4)**、判定前遇高或低為缺值(只有其時尚未判定之倍數)、期滿而第 H 根之收為缺值(或比值超出浮點範圍).
+- **m × stop_i 不是有限正數(溢位或下溢為 0)者,該倍數之三個量為`NaN`,其餘倍數照給**(處置同 E3;否則下溢為 0 時價格未動即記為達到).倍數遞增,故下溢者在最前、溢位者在最後.
 - 對稱:距離為對收之比例,故以收為中心之算術鏡射(p ⇒ 2 × 收 − p)並反號者結果逐值相同;比值之鏡射(p ⇒ 收² ÷ p)不對稱(漲 x 對應跌 x ÷ (1 + x)).倍數 ≥ 1 者同一根之兩方向不同時為 1;倍數 < 1 者可以.
 - `opt.multiples`(預設 [1, 2, 3])為嚴格鍵:嚴格遞增之有限正數、至少 1 個(`src/core/move.mjs`之`readMultiples`,與 E1、E2、E3 共用).回傳含所用之`side`,供 E1 核對.
 - **同類函數之現有落點查核**(dspec〈函數歸屬與數值計算來源〉一):同類為 G3、G4,`bars`之檢測共用`src/core/bars.mjs`之`readBars`;止損距離由呼叫端給,故不用`sigmaOf`.成交之模擬(撮合、成本、持倉)屬回測套件,不在此;w-statistic 無價格先觸及類函數.**外部套件提供與否之查核**:計算僅比較與乘除,無須外部函數.
-- 測試:`unit-touchReward` G6a ~ G6j(獨立參考解`test/tools/refReward.mjs`為每個倍數各自由頭掃描,並以 5 種植入之差異自驗;手算;不可算;與 G4 對接;因果;對稱;兩方向;形狀;檢測;與價格之單位無關).
+- 測試:`unit-touchReward` G6a ~ G6k(獨立參考解`test/tools/refReward.mjs`為每個倍數各自由頭掃描,並以 5 種植入之差異自驗;手算;不可算;與 G4 對接;因果;對稱;兩方向;形狀;檢測;與價格之單位無關;目標距離溢位或下溢).
 
 ### E1 `fitMove(data, opt)`(各級之方向與幅度之表;Gitea #436)
 
@@ -249,6 +251,27 @@
 - **同類函數之現有落點查核**(dspec〈函數歸屬與數值計算來源〉一):首次到達之機率與步數為一般統計,在 w-statistic;本函數為其組合,輸入輸出以止損距離與倍數表達,與 G6、E2 為同一組量.**外部套件**:無自寫之數值計算.
 - 測試:`unit-driftMove` E3a ~ E3k(獨立參考解`test/tools/refDrift.mjs`之`walkOnGrid`為整數格點上之機率分佈逐步推進,不用任何首達公式,格數 8、16、32 之誤差依 h² 縮小,容差由相鄰兩格數之差推得;另與`touchReward`之實際比例對接);`unit-api` A1、C1a、C1b.
 
+### E4 `fitVol(data, windows, horizon, opt)`(波動之推估式;Gitea #438)
+
+- **方法為多視窗之對數變異迴歸(HAR 類;Corsi 2009),由對數還原時以殘差指數之平均校正(smearing;Duan 1983)**:v(n) 為近 n 根(含當根)對數漲跌平方之平均(不減平均),V 為其後`horizon`根者;以最小平方定 ln V = base + Σ coefs[k] × ln v(windows[k]).與 Corsi 原式之差異:原式以已實現波動之日、週、月平均作線性迴歸,此處為逐根收盤、任意視窗、對數.
+- **常數已校正**:`smear` = 計入之根之 e^殘差 之平均,`base`已加 ln(`smear`),故定式之資料上「實際變異 ÷ 推估變異」之平均為 1;`smear`隨模型回傳,推估之波動除以 √`smear`即未校正者.
+- **計入之根 i**:`lo` ≤ i 且 i + `horizon` < `hi`,各視窗與其後`horizon`根皆可算(無缺值、漲跌不全為 0).`hi`及其以後之收盤不影響結果,`lo`以前者供自變數使用.最長之視窗歷史不足而達`opt.minLongest`(預設最長之視窗;須大於次長者)者,取現有之根數.
+- **多條序列**合併為一式,每根之權重相同,即以計入之根數為各序列之權重.不另給等權之選項:要等權者自行取等長之範圍,或各自定式.
+- **無從定出者拋錯**,不回傳任意之係數:①計入之根數 ≤ 視窗之個數 + 1;②某視窗之對數變異無變動:標準差 ≤ max(1e-9, 2^-46 × e^(−平均 ÷ 2))(收盤之捨入使漲跌大小為 r 者之對數變異有約 2^-52 ÷ r 之誤差,固定門檻於漲跌極小時認不出「只差捨入」;2026-12-29 以收盤 1e-6、100、1e9 × 漲跌 0.5 ~ 1e-12 之固定大小序列實測全部拋錯);③某視窗可由其前各視窗算得:標準化後以`regMpLine`對其前各欄迴歸,1 − R² ≤ 1e-9.另`smear`溢位者拋錯(模型只含有限數).
+- **精度**:各欄先減平均、除以標準差再配適,係數再換回;對精確有理數解之差,一般視窗為 1e-14 級,相鄰之視窗(300、301、302)為 1e-10 級(正規方程式之捨入隨 1 ÷ (1 − R²) 放大).
+- **最短之視窗不設限**,只於 JSDoc、README 寫明宜取 5 根以上:短視窗不可算之比例約為 p^n(p 為漲跌為 0 之佔比)、當根漲跌極小時推估偏低,皆於 5 根以上可忽略.不加「漲跌下限」類之選項:該值依標的與單位而定,給了即改變各根之值,而改用較長之視窗已足.
+- **判讀之限制**(JSDoc、README 載明):相鄰各根之視窗與其後之根重疊,`count`不是獨立樣本數;`smear`受殘差之厚尾影響;波動之水準改變(全部漲跌放大 c 倍)時,推估只放大 c^(Σ coefs) 倍;只描述大小,不含方向;本套件不附任何係數(D1),是否優於單一視窗由使用方於時間上不重疊之資料比較.
+- **同類函數之現有落點查核**(dspec〈函數歸屬與數值計算來源〉一):最小平方在 w-statistic(`regMpLine`),視窗之平均用本套件`winMean`(C3);由收盤組成自變數、缺值與終點之處置為價格序列特有,故函數在本套件.w-statistic、w-data-trade 無推估其後波動者(後者之`calcAtr`為當下之指標).**外部套件**:無自寫之矩陣計算;共線之判定亦經`regMpLine`.
+- 測試:`unit-vol` E4a ~ E4l(獨立參考解`test/tools/refVol.mjs`:逐窗直算、Householder 分解,另以整數運算之精確解互證);`unit-api` A1、C1a、C1b.
+
+### E5 `estimateVol(model, close)`(代入;Gitea #438)
+
+- 第 i 根之值 = √(e^(base + Σ coefs[k] × ln v(windows[k]))),為其後`model.horizon`根平均每一根之對數漲跌之標準差;自變數與 E4 共用`src/core/vol.mjs`之`lnVarsOf`,不各寫一份.
+- 只用當根及其以前之收盤(C2).不可算者`NaN`:視窗內有缺值、某視窗之漲跌全為 0、歷史不足(遇缺值自其後重新累計)、結果超出浮點範圍(含下溢為 0).故回傳之元素恆為有限正數或`NaN`.
+- **與 E3 之口徑**:本函數為對數漲跌之標準差,`driftMove`之`vol`為對收盤之比例之標準差;每根波動 0.5%、2%、5%、10% 時差 0.002%、0.03%、0.2%、0.8%,直接使用;更大者以 √(e^(2s²) − e^(s²)) 換算(常態時).不另給換算之函數或選項.
+- `model`可為經 JSON 往返者(結果逐位相同);只讀`windows`、`minLongest`、`base`、`coefs`,判準同 E4,有缺值即拋`must be a valid number`(同 E2).
+- 測試:`unit-vol` E5a ~ E5g.
+
 ### B1 `baseReturn`、B2 `baseMaRatio`
 
 - B1:close[i] ÷ close[i − S] − 1;B2:close[i] ÷ 近 S 根(含當根)之平均 − 1(逐窗補償加總;含缺值之視窗為`NaN`).測試:`unit-baseline`.
@@ -294,6 +317,12 @@
 - 流程一節引用之統計函數屬 w-statistic(本套件不轉匯出,A2);另含〈換標的或換真值時要重驗之項目〉之檢查清單.節內引用之他套件函數與選項改名或改定義時,本節須同步.
 - 測試:無自動測試(純文件);修改本節時以合成資料把範例碼與節內提到之各函數實跑一次(只驗函數名、簽名與資料形狀,不驗統計結論).
 
+### D2 README 之範例須可執行
+
+- 〈用法〉之各`js`範例原樣執行,各次輸出須與所註者(`// =>`)相同;範例之資料一律為合成之數.
+- 範例須合於被呼叫函數之輸入判準,含資料有平盤段之情形:`touchBalance`之`sigma`於近 W 根皆高 = 低時為 0,作`touchReward`之`stop`前須轉為`NaN`.盤點:`rg -n "sigma\.map" README.md g.mjs src`,各處皆須排除非正值.
+- 測試:`unit-readme` D2a、D2b.
+
 ### I 整合(w-statistic 之接縫)
 
 - 本套件之輸出(一般陣列、缺值 NaN、位置對齊)直接交給 w-statistic 之`rollingRank`、`rocAuc`、`makeShifts`、`shiftAuc`、`shiftMeanDiff`、`familyMaxZ`.測試:`unit-integration`.
@@ -305,11 +334,12 @@
   - `spread3`、`spreadOhlc`、`spreadRecent`:一正一負且接近 1.8e308 者之差溢位為 ±Infinity.
   - 視窗之平均(`winMean`):同一視窗內之極大值相消而只剩極小值、量級差逾約 1e310 者,極小值失準或得 0(縮放使其成為次正規數或 0).
 - `driftMove`:前提見 E3(連續時間、波動固定、不限期限、不計成本與跳空);止損距離只有波動之數倍者,只看收盤時實際根數明顯較多(README 載有數例,`unit-driftMove` E3f 守之).給`opt.decay`而漂移極強者為`NaN`;給`opt.decay`者`reward`只有絕對精度.倍數小於約 1e-16 時`reach`可因捨入為 1.0000000000000002(`firstPassage`照傳).
+- `fitVol`、`estimateVol`:樣本重疊、校正受厚尾影響、水準改變時偏向定式時之水準(E4);耗時與記憶體隨根數 × 各視窗根數之和成長,20 萬根、視窗最長 2,000 根時定式約 3 秒、行程用量約 1 GB(C3 之逐窗直算不為此放寬).
 - `touchReward`、`fitMove`:不計成本與跳空;`count`不是獨立樣本數;分級之比較不設容差(E1).
 - 有效點不足 2 之段判為無趨勢(0),不輸出`NaN`;`regLinearSpline` 秩不足時`vals`全為`NaN`.
 - `spreadOhlc`不檢開、收是否落在 [低, 高] 內.
 - `turnTarget`經`trendStates`、`turningPoints`各讀一次`seg`與`opt`(組合公開函數之代價);呼叫端之`seg`、`opt`若為每次讀取回不同值之存取器,兩者可能不一致.
-- `touchBalance`、`touchFirst`:σ 之平均之捨入使數學上恰等之界偶判為未及;高、低為與收同量級之極端負值時減法溢位而判為觸及.
+- `touchBalance`、`touchFirst`:σ 之平均之捨入使數學上恰等之界偶判為未及.`touchBalance`、`touchFirst`、`touchReward`:高、低為與收同量級之極端負值時減法溢位而判為觸及.
 - 物件欄位之讀取函數(`readObj`)亦讀得到原型鏈上之欄位(全部收物件之入口同).
 - `baseReturnFlat`、`baseMaFlat`之精度隨比值變小而降(B3).
 - 分段之長序列精度、循環位移之前提(至少一側短記憶)屬 w-statistic(其帳本 R7、R10).
@@ -330,3 +360,8 @@
 
 - 相容之新增:`trendStates`、`turningPoints`、`turnTarget`新增嚴格鍵`opt.lastIndex`(對映到粗點之最後一根;與`opt.firstIndex`擇一):未給時(含只給`firstIndex`者)之輸出與前一版逐位相同;`opt.n`之訊息於給了`lastIndex`時指`opt.lastIndex`之末值.
 - 破壞性(訊息):兩鍵皆未給而給`opt.n`時,不論`n`之值一律拋`invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`.前一版依`n`之值分兩則:正整數者`invalid opt.n: must be given only together with opt.firstIndex`、無效者(如`{ n: 0 }`、`{ n: 'x' }`)`invalid opt.n: must be a positive integer greater than the last element of opt.firstIndex`(主控裁示,tt327 與 tt327b;未給任何對位鍵時指出缺鍵比指出`n`之值更直接;專案原則 14 不做舊版相容,訊息正確優先);README〈Breaking changes〉同記.測試:T2d(`n`之 15 種值〔有效、無效〕各兩種寫法、讀取拋錯之存取器、未給之三種寫法)、G5d、C1b.
+
+### 目標距離溢位或下溢為 0 者、對位鍵之訊息(2026-12-29,Gitea #438 同輪)
+
+- `touchReward`:倍數 × 止損距離不是有限正數者,該倍數之三個量改為`NaN`(前一版下溢為 0 時價格未動即記為達到);一般大小之輸入逐值相同(新舊對拍 3 萬案 0 差異).測試:G6k.
+- `opt.firstIndex`、`opt.lastIndex`讀取即拋錯者之訊息由`must be an array of non-negative integers`改為`must be an array of integers from 0 to 4294967294`(與元素之訊息同一範圍).README〈Breaking changes〉同記.測試:T2d、C1b.
