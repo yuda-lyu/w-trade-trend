@@ -331,6 +331,29 @@ describe('unit-flip', function() {
         throwsMsg(assert, () => flipBars(flat([1e-300, 1e300]), [0, 0], { mu: 400 }), 'invalid opt.mu: must be a number whose exp(2 * mu) is finite and positive')
     })
 
+    it('R2f5 高 >= 低: 高、低極接近而分屬直接相乘與對數兩種算法者(反號之根跨上界、跨下界, 未反號之根跨下界)仍成立, 兩者仍為重建值', function() {
+        //規格: 高 >= 低恆成立(各根最後以比較確保)。輸入為 2026-12-29 實測得高小於低者
+        let bar = (lo, hi) => [lo, hi, lo, lo]
+        let mk = (rows) => ({ open: rows.map((r) => r[0]), high: rows.map((r) => r[1]), low: rows.map((r) => r[2]), close: rows.map((r) => r[3]) })
+        let cases = [
+            //反號, e^(2μ) × (前收 ÷ 價) 跨溢位之界
+            { pre: [0.36570798623227624], lo: 4.051537335098754e-307, hi: 4.051537335098757e-307, flags: [0, 1], mu: 2.647052929038182 },
+            //反號, 前收 ÷ 價 跨次正規之界
+            { pre: [6.132153038735282e-27, 3.1569551637881486e-157], lo: 2.7452394724819096e150, hi: 2.745239472481911e150, flags: [0, 1, 1], mu: -0.8212673398666084 },
+            //未反號, 價 ÷ 舊收 跨次正規之界
+            { pre: [3.526851890072161e184, 6.059698981141962e137], lo: 1.3483277793361695e-170, hi: 1.3483277793361703e-170, flags: [0, 1, 0], mu: 0 },
+        ]
+        for (let { pre, lo, hi, flags, mu } of cases) {
+            let t = pre.length
+            let r = flipBars(mk([...pre.map((v) => bar(v, v)), bar(lo, hi)]), flags, { mu })
+            assert.ok(hi > lo && r.high[t] >= r.low[t], `${lo} ${r.high[t]} ${r.low[t]}`)
+            //仍為兩個重建值(不以其一取代另一): 互異, 且與各自單獨重建者為同一組
+            let alone = [lo, hi].map((v) => flipBars(mk([...pre.map((u) => bar(u, u)), bar(v, v)]), flags, { mu }).close[t])
+            assert.deepStrictEqual([r.low[t], r.high[t]], alone.sort((x, y) => x - y))
+            assert.ok(r.high[t] > r.low[t])
+        }
+    })
+
     it('R2g 檢測: 價格欄須為等長之有限正數序列(數字字串可、缺值不可、訊息帶索引不含輸入值)、高 >= 低; flags 為與 bars 等長之 0 / 1; 輸入不被改動', function() {
         //規格: 一般參數必給, 無效即拋錯(V19、V20); 價格欄之缺值拒收(R2 之有界例外)
         let b = ohlcv(10, 61)

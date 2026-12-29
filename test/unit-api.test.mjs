@@ -10,6 +10,7 @@ import { throwsMsg } from './tools/synth.mjs'
 let SEG3 = { segs: [{ a: 0, b: 3, dir: 1 }, { a: 3, b: 5, dir: 0 }, { a: 5, b: 8, dir: -1 }] }
 let Y40 = Array.from({ length: 40 }, (_, i) => Math.log(100 + i + (i % 3)))
 let BARS = { high: [11, 12, 13, 14], low: [9, 10, 11, 12], close: [10, 11, 12, 13] }
+let MOVES = [{ score: [0.9, 0.2], result: { multiples: [1], side: [1, 1], outcome: [[1, -1]], reward: [[1, -1]], bars: [[2, 1]] }, lo: 0, hi: 2 }]
 
 //收 opt 之函數: [名稱, 呼叫(opt), 有無嚴格鍵]
 //有嚴格鍵者 opt 給了而非一般物件即拒(V4); 只有調校值者視為未給
@@ -30,6 +31,8 @@ let WITH_OPT = [
     ['twoSegmentRate', (o) => NAMED.twoSegmentRate([[1, 2, 3]], o), true],
     ['touchBalance', (o) => NAMED.touchBalance(BARS, 1, o), true],
     ['touchFirst', (o) => NAMED.touchFirst(BARS, 1, o), false],
+    ['touchReward', (o) => NAMED.touchReward(BARS, [1, 0, -1, 1], [0.1, 0.1, 0.1, 0.1], 1, o), true],
+    ['fitMove', (o) => NAMED.fitMove(MOVES, o), true],
     ['flipFlags', (o) => NAMED.flipFlags(3, o), true],
     ['flipBars', (o) => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], o), true],
 ]
@@ -37,7 +40,7 @@ let WITH_OPT = [
 
 describe('unit-api', function() {
 
-    it('A1 入口只有具名匯出(34 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
+    it('A1 入口只有具名匯出(37 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
         //規格: 帳本 A1(建置入口只用具名匯出; 整組以 import * as 取用)
         let names = Object.keys(NAMED).sort()
         assert.ok(!('default' in NAMED))
@@ -54,8 +57,8 @@ describe('unit-api', function() {
         }, TypeError)
         assert.deepStrictEqual(names, [
             'HORIZON_KINDS', 'KINDS', 'LEVELS', 'TURN_TYPES', 'USES',
-            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'eventFlags', 'eventWithin', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
-            'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'touchFirst', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turnTarget', 'turningPoints', 'twoSegmentRate',
+            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'estimateMove', 'eventFlags', 'eventWithin', 'fitMove', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
+            'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'touchFirst', 'touchReward', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turnTarget', 'turningPoints', 'twoSegmentRate',
         ].sort())
     })
 
@@ -112,6 +115,9 @@ describe('unit-api', function() {
             [() => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], { mu: SECRET }), 'invalid opt.mu: must be a finite number'],
             [() => NAMED.flipFlags(3, { seed: SECRET }), 'invalid opt.seed: must be an integer from 0 to 4294967295'],
             [() => NAMED.flipFlags(3, { rng: SECRET }), 'invalid opt.rng: must be a function'],
+            [() => NAMED.touchReward(BARS, [1, 0, -1, 1], [0.1, 0.1, 0.1, 0.1], 1, { multiples: SECRET }), 'invalid opt.multiples: must be an array'],
+            [() => NAMED.fitMove(MOVES, { edges: SECRET }), 'invalid opt.edges: must be an array'],
+            [() => NAMED.fitMove(MOVES, { minCount: SECRET }), 'invalid opt.minCount: must be a non-negative integer'],
         ]
         for (let [f, msg] of cases) {
             throwsMsg(assert, f, msg, SECRET)

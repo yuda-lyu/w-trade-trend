@@ -17,8 +17,9 @@ A method library for evaluating trends and turning points of price series: truth
 - 適用:對價格序列求事後之「真值趨勢」(分段線性)與六種轉折,作為研究時之標準答案
 - 適用:把開高低收等序列展開成特徵軸(值、速度、加速度、轉向率),並建立「其後 H 根內有某轉折」或「其後先觸及上方或下方」之目標
 - 適用:以簡單基準(近 S 期報酬、收盤對均線)比較新量,再把檢定結果整理成附穩定等級之條件目錄
+- 適用:把自備之分數(正為看漲、負為看跌)以歷史資料定成各級之表,當下查得方向、先達幾倍止損距離之機率、平均結果與所需根數
 - 不適用:AUC、滾動位階、循環位移之檢定、族內校正與分級機率之擬合請用 w-statistic;技術指標之計算請用 w-data-trade
-- 不適用:即時預測或下單訊號(真值用到未來之資料,只作標準答案);策略之回測請用 w-trade-backtest
+- 不適用:即時預測或下單訊號(真值用到未來之資料,只作標準答案;`estimateMove` 只查使用端自己定出之表,本套件不附任何分數或機率);策略之回測請用 w-trade-backtest
 
 ## API 一覽
 <!-- wpt:api:start files=WTradeTrend.mjs -->
@@ -46,6 +47,9 @@ A method library for evaluating trends and turning points of price series: truth
 | eventWithin | flags, horizon | 計算其後H根內有事件之旗標 |
 | touchBalance | bars, horizon, [opt], [opt.volWindow], [opt.direction], [opt.debug], [opt.funLog] | 計算其後之價格碰觸 |
 | touchFirst | bars, horizon, [opt], [opt.volWindow], [opt.debug], [opt.funLog] | 計算其後之價格先觸及哪一側(短期目標) |
+| touchReward | bars, side, stop, horizon, [opt], [opt.multiples] | 計算給定方向與止損距離時，其後之價格先達各倍數之止損距離或先碰止損(方向加幅度之目標) |
+| fitMove | data, [opt], [opt.edges], [opt.minCount] | 以一段資料定各級分數之方向與幅度之表(各級先達各倍數止損距離之比例、結果之平均與所需根數) |
+| estimateMove | model, score | 由當下之分數推估方向、幅度、機率與所需根數(查fitMove所定之表) |
 | baseReturn | close, window | 計算簡單基準一：近S期報酬 |
 | baseMaRatio | close, window | 計算簡單基準二：收盤對S期均線 |
 | baseReturnFlat | close, window | 計算無趨勢目標之簡單基準：近S期報酬(baseReturn)之以零為中心之偏離 |
@@ -143,12 +147,13 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 | 序列之輔助 | `groupRuns(keys)` | 連續相同之鍵分組(例:各日之第一根、最後一根) |
 | 建軸 | `spread3`、`spreadOhlc`、`spreadRecent`、`normValue`、`normMaxAbs`、`speed`、`accel`、`turnRate`、`spreadColumns`、`buildAxes`、`KINDS` | 三種展開 × 四種型態;只用當根及其以前 |
 | 雙段之變化率 | `twoSegmentRate(axes, opt)` | 後段與前段之各軸平均之歐氏距離 |
-| 目標 | `eventWithin(flags, horizon)`、`touchBalance(bars, horizon, opt)`、`touchFirst(bars, horizon, opt)` | 其後 H 根內有事件;其後之價格碰觸(計根數);其後先觸及上方(1)或下方(0)(看先後,與 `touchBalance` 同一 σ,兩者不得互代) |
+| 目標 | `eventWithin(flags, horizon)`、`touchBalance(bars, horizon, opt)`、`touchFirst(bars, horizon, opt)`、`touchReward(bars, side, stop, horizon, opt)` | 其後 H 根內有事件;其後之價格碰觸(計根數);其後先觸及上方(1)或下方(0)(看先後,與 `touchBalance` 同一 σ,兩者不得互代);照呼叫端所給之方向與止損距離,其後先達 m 倍止損距離(1)、先碰止損(−1)或期滿(0),並給以止損距離為單位之結果與所需根數(同一根兩側皆觸及以碰止損計,`touchFirst` 於此為 `NaN`) |
+| 方向與幅度之推估 | `fitMove(data, opt)`、`estimateMove(model, score)` | 分數之號為方向、絕對值分級:`fitMove` 於一段資料定各級之表(先達、先碰止損之比例由 w-statistic `fitGradeProbs`、結果與所需根數之平均由 `fitGradeMeans` 計算),分數與 `touchReward` 所用之方向不同號即拋錯(防錯開一根);`estimateMove` 以當下之分數查表,分數為 0 或缺值者不出手。模型只含有限數,可存為 JSON。用法與三項限制見〈條件之判定與分級〉〈一〉第 9 點 |
 | 簡單基準 | `baseReturn(close, window)`、`baseMaRatio(close, window)`、`baseReturnFlat(close, window)`、`baseMaFlat(close, window)` | 近 S 期報酬;收盤對 S 期均線;後二者為其以零為中心之偏離 −\|ln(比)\|,供「無趨勢」之目標用(以序列自身之中位折疊之基準於持續之漲勢中失準,基準點須為目標定義上之零點) |
 | 條件目錄 | `stabilityLevel(segments)`、`makeEntry(fields)`、`LEVELS`、`HORIZON_KINDS`、`USES` | 穩定等級(發現段須通過且經族內校正;方向相反之通過段 ⇒ none、`conflict: true`);目錄之一條 |
 | 對照(價格序列之重抽) | `flipFlags(n, opt)`、`flipBars(bars, flags, opt)` | 保漂移之正負號重抽:旗標為 1 之根其對數報酬 r 改為 2μ − r(開高低收一併鏡射;主動買量改為成交量 − 主動買量;成交量不變);各根以機率 1/2 獨立反號時漂移保留(μ 取預設)、各根偏離漂移之方向與其前後之關係被打亂(幅度、成交量及兩者之關係保留),作為「方向無訊號」之對照;目標由事後真值而來者之檢定須以此整條重算(見〈條件之判定與分級〉〈一〉第 6 點)。`flipFlags` 產生可播種之旗標(`opt.seed`,亂數為 wsemi `pseudoRandom` 之 MT19937;或自給 `opt.rng`),旗標亦可由呼叫端另給;多個標的共用同一份旗標可保留同一時刻之同步 |
 
-**一般統計歸 w-statistic,本套件不轉匯出**:AUC(`rocAuc`)、滾動位階(`rollingRank`)、滾動相關(`rollingCorr`、`rollingCorrMean`)、段之對齊(`trimRange`)、循環位移之檢驗(`shiftCapacity`、`makeShifts`、`shiftAuc`、`shiftMeanDiff`)、族內校正(`familyMaxZ`)、單尾 p(`oneTailP`)、分級與機率函數(`gradeQuantile`、`gradeCount`、`gradeCell`、`fitGradeProbs`、`evalGradeProbs`)、分段線性回歸(`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`)請自 w-statistic 匯入。
+**一般統計歸 w-statistic,本套件不轉匯出**:AUC(`rocAuc`)、滾動位階(`rollingRank`)、滾動相關(`rollingCorr`、`rollingCorrMean`)、段之對齊(`trimRange`)、循環位移之檢驗(`shiftCapacity`、`makeShifts`、`shiftAuc`、`shiftMeanDiff`)、族內校正(`familyMaxZ`)、單尾 p(`oneTailP`)、分級與機率函數(`gradeQuantile`、`gradeCount`、`gradeCell`、`fitGradeProbs`、`evalGradeProbs`)、分級之平均(`fitGradeMeans`)、分段線性回歸(`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`)請自 w-statistic 匯入。
 
 ## Parameters
 
@@ -156,11 +161,16 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 - **數值序列**之非有效數字(`null`、`undefined`、標記字串、`NaN`、`±Infinity`、布林、物件)視為缺值 `NaN`、保留位置,不使入口失敗;數字字串可(轉換後使用)。
 - **事件旗標、位置、時刻、段之結構**之元素無效即拋錯(帶索引;整數欄以 wsemi `iseint` 判定);收盤之有效數字須 > 0、方向須為 −1、0、1,否則拋錯。
 - **opt** 各鍵分兩類:
-  - 調校值(`window`、`turnN`、`n`、`m`、`count`、`volWindow`、`q`、`minSlope`、`minR2`、`minLen`):給了而非預期者改用預設,`opt.debug` 為 `true` 時警告(交 `opt.funLog`,否則 `console.warn`)。
-  - 嚴格鍵(決定對齊、樣本集合、口徑、模式之 `firstIndex`、`lastIndex`〔`trendStates`、`turningPoints`;二者擇一,同時給了即拋 `invalid opt.lastIndex: must be omitted when opt.firstIndex is given`(先於 `n` 之檢測);兩鍵皆未給而給 `n`(不論其值,含無效值)拋 `invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`;`lastIndex` 之長度、非負整數、嚴格遞增之規則同 `firstIndex`〕、`n`〔`trendStates`;`turnTarget` 轉交此三鍵〕、`maxAge`、`signed`、`signedMid`、`labels`、`kinds`、`dirAxis`、`direction`、`lambda`、`seed`、`rng`〔`flipFlags`;二者擇一〕、`mu`〔`flipBars`〕):給了而無效即拋錯;有嚴格鍵之函數於 opt 給了而非一般物件時拋 `invalid opt: must be a readable object`,只有調校值之函數則視為未給;嚴格鍵先於調校值讀取。
+  - 調校值(`window`、`turnN`、`n`、`m`、`count`、`volWindow`、`q`、`minSlope`、`minR2`、`minLen`):給了而非預期者改用預設,`opt.debug` 為 `true` 時警告(交 `opt.funLog`,否則 `console.warn`)。同一函數同一鍵之警告於每個行程只出現一次(其後之呼叫不再提示,換用別的 `opt.funLog` 亦同);全行程至多記 256 種,與其他自有套件共用。
+  - 嚴格鍵(決定對齊、樣本集合、口徑、模式之 `firstIndex`、`lastIndex`〔`trendStates`、`turningPoints`;二者擇一,同時給了即拋 `invalid opt.lastIndex: must be omitted when opt.firstIndex is given`(先於 `n` 之檢測);兩鍵皆未給而給 `n`(不論其值,含無效值)拋 `invalid opt.n: must be given only together with opt.firstIndex or opt.lastIndex`;`lastIndex` 之長度、非負整數、嚴格遞增之規則同 `firstIndex`〕、`n`〔`trendStates`;`turnTarget` 轉交此三鍵〕、`maxAge`、`signed`、`signedMid`、`labels`、`kinds`、`dirAxis`、`direction`、`lambda`、`seed`、`rng`〔`flipFlags`;二者擇一〕、`mu`〔`flipBars`〕、`multiples`〔`touchReward`;嚴格遞增之正數、至少 1 個〕、`edges`〔`fitMove`;嚴格遞增之正數,空陣列為不分級〕、`minCount`〔`fitMove`〕):給了而無效即拋錯;有嚴格鍵之函數於 opt 給了而非一般物件時拋 `invalid opt: must be a readable object`,只有調校值之函數則視為未給;嚴格鍵先於調校值讀取。
 - **例外**:`flipBars` 之價格欄(開高低收)不收缺值(重抽之路徑以前一根之收遞推,且反號時高低互換),元素須為有限正數,否則拋錯並帶索引;其成交量與主動買量依慣例:非有效數字為缺值、負值拒收。
 - **輸出**一律為一般陣列(缺值為 `NaN`;不含 −0)。
-- 數值計算:視窗之平均以 2 之冪縮放後以 simple-statistics 之 `sum`(經 w-statistic 之 `simpleStatistics`)補償加總;距離以最大絕對值縮放後補償加總;極大、極小之量級不溢位(平方量 `sse` 於原單位之限制見 `trendSegments` 之說明)。
+- 數值計算:視窗之平均以 2 之冪縮放後以 simple-statistics 之 `sum`(經 w-statistic 之 `simpleStatistics`)補償加總;距離以最大絕對值縮放後補償加總;單一量級之極大、極小不溢位,範圍見下一點。
+- **可用之數值範圍**:輸入之非 0 有效值之絕對值於約 1e-150 ~ 1e150 之內者,各函數之輸出不因量級而失準(`flipBars` 另以重建後之價格須為有限正數為準)。超出者不一定拋錯,而下列之量會失準:
+  - `trendSegments` 之 `sse`、`lambda` 為輸入之平方量級:約 1e155 以上得 `Infinity`、約 1e-162 以下得 0,此時之 `lambda` 不可再交回 `opt.lambda`(`Infinity` 被拒;0 即無懲罰,切法不同)。方向與轉折點不受影響。
+  - `spread3`、`spreadOhlc`、`spreadRecent` 之起訖差與幅度為兩值之差:一正一負且接近 1.8e308 者得 `±Infinity`,其後之函數視為缺值。
+  - 視窗之平均(`touchBalance` 之 σ、`baseMaRatio`、`twoSegmentRate`):同一視窗內之極大值正負相消而只剩極小值、兩者之量級差逾約 1e310 者,剩餘之極小值失準或得 0。
+- **耗時**:`trendSegments`(`trendOf`)隨點數之平方成長(點數加倍約為 4 倍),未給 `opt.lambda` 時為求懲罰至多重算約 49 次;同步執行,長序列宜先聚合為較粗之週期。其餘函數隨根數(乘以視窗或期限之根數)線性成長。
 
 ## 條件之判定與分級(做法與已檢定之實例)
 
@@ -181,6 +191,10 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 6. **區隔力之檢定**(判準先寫、嘗試數如實記):量尺 = 位階對目標之 AUC − 0.5(`rocAuc`,同值取半),多標的取平均;對簡單基準之增量 = 先扣除分數之位階對基準之位階之線性關係(取殘差),再以基準之位階分層(例如十等分;`gradeQuantile`),於各層內算殘差對目標之 AUC − 0.5,依層內正負樣本數之乘積加權平均;對照 = 結果序列於段內循環位移(`makeShifts`、`shiftAuc`;位移取每日根數之倍數以保留日內相位,多標的同一位移)與無訊號之合成資料,取較嚴者。合成資料有兩種,**用哪一種由目標決定**:①目標只取自當根之後之量(報酬、碰觸)者,可用與實際分數同結構之合成分數;②**目標由事後真值而來(當下之狀態、轉折之鄰近、其後 H 根內有某種轉折)者一律用整條重算**:以 `flipFlags`、`flipBars` 重抽價格後,條件、簡單基準、真值與統計量全部以同一套程式重算(多標的同一時刻用同一組旗標,日線由重抽後之細週期聚合),實際須高於其分布。循環位移與合成分數只換分數、不動價格與真值,看不到「條件與真值共用同一段走勢」所生之區隔,通過這兩者不足以稱有資訊;同時試多格者做族內校正(`familyMaxZ`);單尾 p(`oneTailP`)。
 7. **穩定等級**:各段之方向與是否通過交給 `stabilityLevel(segments)`(三段 / 兩段 / 線索 / 不收;方向相反之通過段即否定)。
 8. **目錄之一條**:`makeEntry({ id, condition, horizon, target, segments, overlaps, limits })` 凍結一條(條件、期限、目標、各段之機率與涵蓋率、穩定等級、已知之重疊與限制)。
+9. **方向與幅度**(目標取自當根之後之量):條件能換成一個分數(正為看漲、負為看跌、絕對值愈大愈強)者,以 `touchReward` 量「照分數之方向與當根之止損距離,其後 H 根內先達 m 倍止損距離或先碰止損」,以 `fitMove` 於發現段定各級之表,當下以 `estimateMove` 查得方向、先達之機率、結果之平均與所需根數。止損距離只用當根及其以前之資料,定表與使用時須同一算法、同一期限。三項限制:
+   - **不計跳空越過止損價之額外損失**:碰止損一律記 −1 倍,實際可能更多;成本亦未計,由使用方自行扣除。
+   - **`count` 不是獨立樣本數**:相鄰各根之結果視窗重疊,多標的之同一時刻亦相關,不可據以計算誤差。
+   - **有無優勢須以對照判斷**:看結果之平均 `reward` 是否高於對照,不看先達之比例 `reach` 與 1 ÷ (1 + m) 之大小(有期限時部分結果為期滿,後者不是打平點)。對照 = 分數於段內循環位移後,方向、`touchReward` 與 `fitMove` 整條重算(多標的同一位移);分數由價格算得者另以第 6 點之整條重算為對照;同時試多級、多倍數者做族內校正,並於時間上不重疊之段原樣重驗。
 
 ```alias
 import WTradeTrend from 'w-trade-trend'
@@ -204,6 +218,42 @@ let grade = gradeQuantile(rank, 4, { reverse: true })
 let model = fitGradeProbs([{ grade, label, lo: a0, hi: a1 }], 4)
 let ev = evalGradeProbs(model, [{ grade, label, lo: b0, hi: b1 }])
 console.log(ev.monotone, ev.calibration, ev.skill)
+```
+
+方向與幅度(第 9 點)之寫法:
+
+```alias
+import WTradeTrend from 'w-trade-trend'
+import WStatistic from 'w-statistic'
+
+let W = WTradeTrend
+let { rollingRank, makeShifts } = WStatistic
+let H = 7 //期限(根)
+
+//①分數: 自備之量 x(與各根對齊)之滾動位階換成 −1 ~ 1, 正為看漲、負為看跌(x 愈高愈看跌者取反號); 是否成立須由使用方檢定
+let score = rollingRank(x, { window: 180 }).map((r) => 2 * r - 1)
+
+//②止損距離(對收盤之比例): 只用當根及其以前之資料; 例: 近 42 根之平均 (高 − 低) ÷ 收 之 2 倍
+let bars = { high, low, close }
+let stop = W.touchBalance(bars, 1).sigma.map((v) => 2 * v)
+
+//③定表: 發現段 [a0, a1); 期限會用到其後 H 根, 故 a1 之後 H 根內不可屬於確認段
+let fit = (s) => W.fitMove([{ score: s, result: W.touchReward(bars, s.map((v) => Math.sign(v)), stop, H), lo: a0, hi: a1 }])
+let model = fit(score)
+
+//④對照: 分數於發現段內循環位移, 方向與結果整條重算; 看最高級之 2 倍目標(multiples 之索引 1)之 reward 高於多少個對照
+let top = (m) => m.grades[m.grades.length - 1].reward[1]
+let nul = makeShifts(a1 - a0, { count: 200, seed: 1 }).map((k) => top(fit(score.map((v, i) => (i >= a0 && i < a1 ? score[a0 + (i - a0 + k) % (a1 - a0)] : NaN)))))
+console.log(top(model), nul.filter((v) => v >= top(model)).length, nul.length)
+
+//⑤當下: 查表; 模型可先以 JSON 保存
+let e = W.estimateMove(JSON.parse(JSON.stringify(model)), score[close.length - 1])
+if (e.side !== 0) {
+    let c = close[close.length - 1]
+    let u = stop[close.length - 1]
+    console.log(e.side, e.reach, e.reward, e.bars) //方向、各倍數之先達比例、結果之平均、所需根數
+    console.log(c * (1 - e.side * u), e.multiples.map((m) => c * (1 + e.side * m * u))) //止損價、各倍數之目標價
+}
 ```
 
 ### 二、已檢定之條件(供參考之實例)

@@ -20,6 +20,9 @@ import twoSegmentRate from './twoSegmentRate.mjs'
 import eventWithin from './eventWithin.mjs'
 import touchBalance from './touchBalance.mjs'
 import touchFirst from './touchFirst.mjs'
+import touchReward from './touchReward.mjs'
+import fitMove from './fitMove.mjs'
+import estimateMove from './estimateMove.mjs'
 import baseReturn from './baseReturn.mjs'
 import baseMaRatio from './baseMaRatio.mjs'
 import baseMaFlat from './baseMaFlat.mjs'
@@ -67,6 +70,10 @@ export {
     eventWithin,
     touchBalance,
     touchFirst,
+    touchReward,
+    //方向與幅度之推估
+    fitMove,
+    estimateMove,
     //簡單基準
     baseReturn,
     baseMaRatio,

@@ -112,6 +112,16 @@ let model = fitGradeProbs([{ grade, label: yUp, lo: disc.lo, hi: disc.hi }], 4, 
 let ev = evalGradeProbs(model, [{ grade, label: yUp, lo: conf.lo, hi: conf.hi }])
 console.log(`機率函數(發現段所定): ${model.prob.map((p) => (100 * p).toFixed(1) + '%').join(' / ')}; 確認段之實際比例 ${ev.actual.map((p) => (100 * p).toFixed(1) + '%').join(' / ')}、級序 ${ev.monotone ? '遞增' : '非遞增'}`)
 
+//---- 方向與幅度(本套件): 分數(正為看漲、負為看跌) ⇒ 其後 18 根內先達 m 倍止損距離或先碰止損 ⇒ 發現段定各級之表 ⇒ 以最後一根之分數查表 ----
+//     有無優勢須以對照判斷: 分數循環位移後, 方向、touchReward、fitMove 整條重算(見 README〈條件之判定與分級〉〈一〉第 9 點)
+let score = A.map((r) => 2 * r - 1)
+let series = { high: bars.map((b) => b.high), low: bars.map((b) => b.low), close }
+let stop = W.touchBalance(series, 1).sigma.map((v) => 2 * v)
+let result = W.touchReward(series, score.map((v) => Math.sign(v)), stop, 18)
+let table = W.fitMove([{ score, result, lo: disc.lo, hi: disc.hi }])
+let est = W.estimateMove(table, score[n - 1])
+console.log(`方向與幅度: 各級之 2 倍目標之平均結果 ${table.grades.map((v) => v.reward[1].toFixed(3)).join(' / ')}(止損距離之倍數); 最後一根 方向 ${est.side}、第 ${est.grade} 級、先達 ${est.multiples.join('、')} 倍之比例 ${est.reach.map((p) => (100 * p).toFixed(1) + '%').join('、')}`)
+
 //---- 條件目錄之一條(本套件): 發現段須通過且經族內校正才收錄; 方向相反之通過段即不收 ----
 let entry = W.makeEntry({
     id: 'demo-1',
