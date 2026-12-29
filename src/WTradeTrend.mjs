@@ -23,6 +23,7 @@ import touchFirst from './touchFirst.mjs'
 import touchReward from './touchReward.mjs'
 import fitMove from './fitMove.mjs'
 import estimateMove from './estimateMove.mjs'
+import driftMove from './driftMove.mjs'
 import baseReturn from './baseReturn.mjs'
 import baseMaRatio from './baseMaRatio.mjs'
 import baseMaFlat from './baseMaFlat.mjs'
@@ -74,6 +75,7 @@ export {
     //方向與幅度之推估
     fitMove,
     estimateMove,
+    driftMove,
     //簡單基準
     baseReturn,
     baseMaRatio,

@@ -2,7 +2,7 @@ import isenum from 'wsemi/src/isenum.mjs'
 import { fail, readArr, toNum, readInt, readObj } from './check.mjs'
 
 
-//內部共用(不對外匯出): 方向與幅度之推估(touchReward、fitMove、estimateMove 共用之讀取與分級; 規則帳本 G6、E1、E2)
+//內部共用(不對外匯出): 方向與幅度之推估(touchReward、fitMove、estimateMove、driftMove 共用之讀取與分級; 規則帳本 G6、E1、E2、E3)
 
 
 //readAsc, 嚴格遞增之有限正數陣列(倍數、|分數| 之分界; 數字字串可): 元素無效或未遞增者拋帶索引之訊息

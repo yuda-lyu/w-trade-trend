@@ -33,6 +33,7 @@ let WITH_OPT = [
     ['touchFirst', (o) => NAMED.touchFirst(BARS, 1, o), false],
     ['touchReward', (o) => NAMED.touchReward(BARS, [1, 0, -1, 1], [0.1, 0.1, 0.1, 0.1], 1, o), true],
     ['fitMove', (o) => NAMED.fitMove(MOVES, o), true],
+    ['driftMove', (o) => NAMED.driftMove(0.003, 0.02, 0.05, o), true],
     ['flipFlags', (o) => NAMED.flipFlags(3, o), true],
     ['flipBars', (o) => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], o), true],
 ]
@@ -40,7 +41,7 @@ let WITH_OPT = [
 
 describe('unit-api', function() {
 
-    it('A1 入口只有具名匯出(37 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
+    it('A1 入口只有具名匯出(38 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
         //規格: 帳本 A1(建置入口只用具名匯出; 整組以 import * as 取用)
         let names = Object.keys(NAMED).sort()
         assert.ok(!('default' in NAMED))
@@ -57,7 +58,7 @@ describe('unit-api', function() {
         }, TypeError)
         assert.deepStrictEqual(names, [
             'HORIZON_KINDS', 'KINDS', 'LEVELS', 'TURN_TYPES', 'USES',
-            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'estimateMove', 'eventFlags', 'eventWithin', 'fitMove', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
+            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateMove', 'eventFlags', 'eventWithin', 'fitMove', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
             'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'touchFirst', 'touchReward', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turnTarget', 'turningPoints', 'twoSegmentRate',
         ].sort())
     })
@@ -118,6 +119,8 @@ describe('unit-api', function() {
             [() => NAMED.touchReward(BARS, [1, 0, -1, 1], [0.1, 0.1, 0.1, 0.1], 1, { multiples: SECRET }), 'invalid opt.multiples: must be an array'],
             [() => NAMED.fitMove(MOVES, { edges: SECRET }), 'invalid opt.edges: must be an array'],
             [() => NAMED.fitMove(MOVES, { minCount: SECRET }), 'invalid opt.minCount: must be a non-negative integer'],
+            [() => NAMED.driftMove(0.003, 0.02, 0.05, { multiples: SECRET }), 'invalid opt.multiples: must be an array'],
+            [() => NAMED.driftMove(0.003, 0.02, 0.05, { decay: SECRET }), 'invalid opt.decay: must be a positive number'],
         ]
         for (let [f, msg] of cases) {
             throwsMsg(assert, f, msg, SECRET)
