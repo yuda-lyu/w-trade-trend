@@ -258,10 +258,17 @@ describe('unit-driftMove', function() {
         //最小之止損距離: 目標之距離恰為最小正數者可算, 再小者為 NaN
         let tiny = driftMove(0.01, 0.04, 5e-324, { multiples: [0.25, 1] })
         assert.ok(sameDeep([tiny.side, tiny.reach, tiny.stop, tiny.bars], [1, [NaN, 0.5], [NaN, 0.5], [NaN, 0]]), JSON.stringify(tiny))
+        //漂移 ÷ 止損距離小於最小之正規數(或為 0)而根數有限: 平均結果仍有相對精度
+        for (let [args, ms] of [[[1e-170, 1e-100, 1e160], [1e-30, 1e-20]], [[-1e-165, 1e-100, 1e155], [1e-20, 1]], [[1e-200, 1e-150, 1e150], [1e-100, 1e-3]]]) {
+            let e = driftMove(...args, { multiples: ms })
+            assert.ok(args[0] / args[2] === 0 || Math.abs(args[0] / args[2]) < 2 ** -1022, `前提 ${args}`)
+            assert.ok(e.reach.every((v) => v === 1) && e.reward.every((v, k) => rel(v, ms[k]) < 1e-12), JSON.stringify(e))
+        }
         //整個浮點範圍之亂數: 不拋錯(不露出 firstPassage 之參數名)、方向為漂移之號、四個量同為 NaN 或同不為 NaN、不含 −0、平均結果有限
         let rnd = lcg(437)
         let mag = (r) => Math.max(5e-324, 10 ** ((rnd() * 2 - 1) * r))
         let kinds = { nan: 0, inf: 0, zero: 0, finite: 0 }
+        let nSure = 0
         for (let i = 0; i < 6000; i++) {
             let r = [308, 160, 8][i % 3]
             let args = [mag(r) * (rnd() < 0.5 ? -1 : 1), mag(r), mag(r), { multiples: [mag(i % 2 ? 2 : r)], decay: rnd() < 0.3 ? mag(r) : undefined }]
@@ -273,9 +280,14 @@ describe('unit-driftMove', function() {
             assert.ok(na === 4 || (Number.isFinite(reward) && Math.abs(reach + miss - 1) < 1e-14), `${JSON.stringify(args)} ${vs}`)
             //平均結果與 m × 先達 − 先碰止損之差恆為捨入級(目標之距離為次正規數者, 該距離本身已失準, 不核)
             assert.ok(na === 4 || m * args[2] < 2 ** -1022 || Math.abs(reward - (m * reach - miss)) < 1e-14 * (1 + m), `${JSON.stringify(args)} ${vs}`)
+            //必達目標者(先碰止損為 0)平均結果即 m, 不因量級失去相對精度(根數為次正規數者除外)
+            if (na === 0 && args[3].decay === undefined && miss === 0 && bars >= 2 ** -1022 && m * args[2] >= 2 ** -1022) {
+                assert.ok(rel(reward, m) < 1e-12, `${JSON.stringify(args)} ${vs}`)
+                nSure++
+            }
             kinds[na === 4 ? 'nan' : (bars === Infinity ? 'inf' : (bars === 0 ? 'zero' : 'finite'))]++
         }
-        assert.ok(Object.values(kinds).every((v) => v >= 50), JSON.stringify(kinds))
+        assert.ok(Object.values(kinds).every((v) => v >= 50) && nSure >= 500, `${JSON.stringify(kinds)} ${nSure}`)
     })
 
     it('E3k 回傳之欄名與次序同 estimateMove 而無 grade、count、fallback; 各陣列互不共用, 輸入之倍數不被改動亦不與回傳共用', function() {

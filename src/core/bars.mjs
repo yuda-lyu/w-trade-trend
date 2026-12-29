@@ -5,6 +5,16 @@ import { winMean } from './num.mjs'
 //內部共用(不對外匯出): { high, low, close } 之檢測與波動單位 σ(touchBalance、touchFirst 共用之核心; 規則帳本 G3、G4)
 
 
+//checkHighLow, 高與低皆有效之根須高 >= 低(兩者等長; nm 為其所屬物件之名稱, 訊息帶索引; readBars、fitExcursion 共用)
+let checkHighLow = (H, L, nm) => {
+    for (let i = 0; i < H.length; i++) {
+        if (H[i] < L[i]) {
+            throw fail(`${nm}.high[${i}]`, `greater than or equal to ${nm}.low[${i}]`)
+        }
+    }
+}
+
+
 //readBars, 檢測 { high, low, close }(三條等長之陣列; 非有效數字為缺值 NaN; 收之有效數字須 > 0; 高與低皆有效之根須高 >= 低; 訊息帶索引) ⇒ { H, L, C }(一般陣列之副本)
 let readBars = (bars) => {
     let get = readObj(bars, 'bars', 'an object { high, low, close }')
@@ -14,11 +24,7 @@ let readBars = (bars) => {
     if (!(H.length === L.length && L.length === C.length)) {
         throw fail('bars', 'an object { high, low, close } of arrays with the same length')
     }
-    for (let i = 0; i < H.length; i++) {
-        if (H[i] < L[i]) {
-            throw fail(`bars.high[${i}]`, `greater than or equal to bars.low[${i}]`)
-        }
-    }
+    checkHighLow(H, L, 'bars')
     return { H, L, C }
 }
 
@@ -45,6 +51,7 @@ let sigmaOf = (H, L, C, W) => {
 
 
 export {
+    checkHighLow,
     readBars,
     sigmaOf
 }

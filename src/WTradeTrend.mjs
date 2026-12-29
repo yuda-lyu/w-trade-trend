@@ -26,6 +26,8 @@ import estimateMove from './estimateMove.mjs'
 import driftMove from './driftMove.mjs'
 import fitVol from './fitVol.mjs'
 import estimateVol from './estimateVol.mjs'
+import fitExcursion from './fitExcursion.mjs'
+import estimateExcursion from './estimateExcursion.mjs'
 import baseReturn from './baseReturn.mjs'
 import baseMaRatio from './baseMaRatio.mjs'
 import baseMaFlat from './baseMaFlat.mjs'
@@ -81,6 +83,9 @@ export {
     //波動之推估
     fitVol,
     estimateVol,
+    //其後最高、最低之距離之推估
+    fitExcursion,
+    estimateExcursion,
     //簡單基準
     baseReturn,
     baseMaRatio,

@@ -12,8 +12,9 @@ let moveOf = (d, vol, stop, m, decay) => {
     }
     let { upper, lower, steps } = firstPassage(d, vol, goal, stop, { decay })
     //不消退者恆有 goal × upper − stop × lower = d × steps(firstPassage 之性質), 平均結果由此取: 漂移趨近 0 時 m × upper 與 lower 相近, 直接相減即失去相對精度
-    //消退者無此性質, 商或根數超出浮點範圍者其積無從計算, 皆直接相減
-    let reward = d / stop * steps
+    //消退者無此性質, 商或根數超出浮點範圍者其積無從計算, 皆直接相減; 商小於最小之正規數者已失精度(或為 0), 改為先乘根數再除
+    let q = d / stop
+    let reward = q < 2 ** -1022 ? d * steps / stop : q * steps
     if (decay !== null || !Number.isFinite(reward)) {
         reward = m * upper - lower
     }

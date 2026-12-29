@@ -57,12 +57,13 @@
 - 收錄底線:**發現段通過且經族內校正**,且至少兩段同方向通過 ⇒ 收;**任一段方向相反而通過 ⇒ 不收(none)並標 conflict**(審計 F5,原則 3 衝突收嚴).標穩定等級(三段 / 兩段 / 線索〔另列一區,不收錄〕).
 - 不以倍數之高低為收錄條件;含定義成分者照收,但歸於用途`state`.
 
-### M7 推估機率函數(在 w-statistic;方向與幅度之表為本套件之 E1、E2,由漂移換算為 E3,波動之推估為 E4、E5)
+### M7 推估機率函數(在 w-statistic;方向與幅度之表為本套件之 E1、E2,由漂移換算為 E3,波動之推估為 E4、E5,其後最高、最低之距離為 E6、E7)
 
 - 條件以門檻化之位階表達;各級之機率 = 發現段之實際比例;檢核級序、校準、Brier 技巧分數;用級不用絕對機率;格內樣本 < 30 者退回基本比例.
 - 同時要方向、幅度、機率、時間者用`fitMove`、`estimateMove`(E1、E2):比例與平均之計算仍在 w-statistic,本套件只負責分數之號與結果之對位、分級、合併為一表.
 - 關係已能寫成漂移(每根之期望漲跌)且不限期限者用`driftMove`(E3):不必每一級各有足夠之根數,止損距離與倍數可任意換;代價為依賴 E3 之前提,須以`touchReward`之實際比例核對.機率與步數之公式仍在 w-statistic.
 - 其後波動之大小用`fitVol`、`estimateVol`(E4、E5):只有大小,不含方向;所得可作`driftMove`之波動,或用以定`touchReward`之止損距離.迴歸之計算仍在 w-statistic.
+- 其後最高、最低會到多遠用`fitExcursion`、`estimateExcursion`(E6、E7):以波動為單位之倍數,供定目標與止損之距離;不含方向,先到哪一側仍由 E3 或 G6 答.分位之計算仍在 w-statistic.
 
 ## 二、軸(輸入空間)
 
@@ -82,7 +83,7 @@
 
 ### A1 匯出(`src/WTradeTrend.mjs`)
 
-- **建置入口只用具名匯出**(對應 w-package-tools R29:`umd`／`iife`／`cjs`／`amd` 之入口同時有 default 與具名匯出即建置失敗):入口 40 個具名匯出(原型移入之 28 個,另新增`baseReturnFlat`、`baseMaFlat`〔B3〕、`touchFirst`〔G4〕、`turnTarget`〔G5〕、`touchReward`〔G6〕、`fitMove`〔E1〕、`estimateMove`〔E2〕、`driftMove`〔E3〕、`fitVol`〔E4〕、`estimateVol`〔E5〕、`flipFlags`〔R1〕、`flipBars`〔R2〕),無`export default`,亦不另組聚合物件;整組以`import * as W`取用,以套件名經 UMD 者取得同一組;一函數一檔(`src/<名>.mjs`,預設匯出),常數在`src/consts.mjs`;內部共用在`src/core/`(不匯出).
+- **建置入口只用具名匯出**(對應 w-package-tools R29:`umd`／`iife`／`cjs`／`amd` 之入口同時有 default 與具名匯出即建置失敗):入口 42 個具名匯出(原型移入之 28 個,另新增`baseReturnFlat`、`baseMaFlat`〔B3〕、`touchFirst`〔G4〕、`turnTarget`〔G5〕、`touchReward`〔G6〕、`fitMove`〔E1〕、`estimateMove`〔E2〕、`driftMove`〔E3〕、`fitVol`〔E4〕、`estimateVol`〔E5〕、`fitExcursion`〔E6〕、`estimateExcursion`〔E7〕、`flipFlags`〔R1〕、`flipBars`〔R2〕),無`export default`,亦不另組聚合物件;整組以`import * as W`取用,以套件名經 UMD 者取得同一組;一函數一檔(`src/<名>.mjs`,預設匯出),常數在`src/consts.mjs`;內部共用在`src/core/`(不匯出).
 - 盤點:`git grep -n "export default" -- src/WTradeTrend.mjs` 應 0 筆.
 - **未檢測之函數不匯出**(審計 F4):原型之`prefix`、`fitRange`、`segmentKnots`、`segmentKnotsAvg`、`polyFit`、未檢之`trendSegments`不再匯出.
 - 測試:`unit-api` A1、A2.
@@ -92,7 +93,7 @@
 - 一般統計(AUC、滾動位階與相關、段之對齊、循環位移檢驗、族內校正、單尾 p、分級與機率函數、分段線性回歸)由 w-statistic 單一擁有;本套件**一律自 w-statistic 匯入、不另寫、不轉匯出**(理由:單一文件與單一議題出處;本套件之 API 不隨 w-statistic 之增減而變;UMD 只打包實際用到者).
 - 本套件內引用 w-statistic 一律`w-statistic/src/<名>.mjs`(公開之函數檔;不引用其`src/core/`).
 - 對應表(原型 50 個匯出 → 本套件或 w-statistic;名稱與簽名之差異)見分冊`sgud/rule/rulebook_map.md`.
-- 盤點:`rg -n "from 'w-statistic" src`(現況:`trendSegments.mjs` 3 處〔`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`〕、`core/num.mjs` 1 處〔`simpleStatistics`〕、`fitMove.mjs` 2 處〔`fitGradeProbs`、`fitGradeMeans`〕、`driftMove.mjs` 1 處〔`firstPassage`〕、`fitVol.mjs` 1 處〔`regMpLine`〕);`rg -n "prefix|fitRange|polyFit|Thomas" src` 應為 0.
+- 盤點:`rg -n "from 'w-statistic" src`(現況:`trendSegments.mjs` 3 處〔`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`〕、`core/num.mjs` 1 處〔`simpleStatistics`〕、`fitMove.mjs` 2 處〔`fitGradeProbs`、`fitGradeMeans`〕、`driftMove.mjs` 1 處〔`firstPassage`〕、`fitVol.mjs` 1 處〔`regMpLine`〕、`fitExcursion.mjs` 1 處〔`arrQuantile7`〕);`rg -n "prefix|fitRange|polyFit|Thomas" src` 應為 0.
 
 ### C1 輸入之檢測(全部入口;`src/core/check.mjs`;dspec〈輸入參數之檢測機制〉)
 
@@ -115,8 +116,8 @@
 ### C2 因果(特徵類函數)
 
 - 建軸(`normValue`、`normMaxAbs`、`speed`、`accel`、`turnRate`、`buildAxes`)、基準(`baseReturn`、`baseMaRatio`、`baseReturnFlat`、`baseMaFlat`)、低頻取值(`spreadRecent`)、σ(`touchBalance`之`sigma`;`touchFirst`之 σ 同源)、`twoSegmentRate`、波動之推估(`estimateVol`;模型須由其前之資料定出):截短於第 K 根或改動第 K 根以後之輸入,其前之輸出不變.
-- 目標(`touchFirst`、`touchReward`)之標記刻意用到其後 H 根:截短或改動第 K 根以後之輸入,i <= K − 1 − H 之標記不變.`flipBars`為整段之合成對照(預設 μ 用整段資料),不是特徵,不在本條.`fitVol`之結果不受各序列之終點及其以後之收盤影響(其後之根跨過終點者不計),起點以前之收盤則供自變數使用.
-- 測試:`unit-causal`(每函數一案;並驗其後有變);`baseReturnFlat`、`baseMaFlat`於`unit-baseFlat`、`touchFirst`於`unit-touchFirst`(各 C2 一案)、`touchReward`於`unit-touchReward`(G6e)、`fitVol`與`estimateVol`於`unit-vol`(E4c、E5b).
+- 目標(`touchFirst`、`touchReward`)之標記刻意用到其後 H 根:截短或改動第 K 根以後之輸入,i <= K − 1 − H 之標記不變.`flipBars`為整段之合成對照(預設 μ 用整段資料),不是特徵,不在本條.`fitVol`之結果不受各序列之終點及其以後之收盤影響(其後之根跨過終點者不計),起點以前之收盤則供自變數使用.`fitExcursion`之結果不受各序列之終點及其以後之高、低、收、波動影響,各根之倍數只用當根之`vol`;`vol`本身是否只用當根及其以前之資料由呼叫端負責.
+- 測試:`unit-causal`(每函數一案;並驗其後有變);`baseReturnFlat`、`baseMaFlat`於`unit-baseFlat`、`touchFirst`於`unit-touchFirst`(各 C2 一案)、`touchReward`於`unit-touchReward`(G6e)、`fitVol`與`estimateVol`於`unit-vol`(E4c、E5b)、`fitExcursion`於`unit-excursion`(E6d).
 
 ### C3 數值計算(`src/core/num.mjs`、`src/core/axes.mjs`;dspec〈函數歸屬與數值計算來源〉二)
 
@@ -173,6 +174,7 @@
 
 ### G4 `touchFirst`(先觸及之短期目標)
 
+- 高 ≥ 低之檢測為`src/core/bars.mjs`之`checkHighLow`,`readBars`(G3、G4、G6)與 E6 共用;盤點:`rg -n "H\[i\] < L\[i\]" src`應只 1 處.
 - σ 與 G3 同源 —— 兩函數共用核心`src/core/bars.mjs`之`readBars`(bars 之檢測與訊息)與`sigmaOf`(σ;不各寫一份,口徑一致之修正只改一處).其後第 1 ~ H 根依序掃描,先有「(高 − 收_i)÷ 收_i ≥ σ_i」者 1、先有「(收_i − 低)÷ 收_i ≥ σ_i」者 0,找到即止(含等號;不以「高 ≥ 收 ×(1 + σ)」判定,理由同 G3).
 - `NaN`:同一根之高與低兩者皆觸及(根內先後不可知)、其後 H 根皆未觸及、σ 不可算或為 0、其後不足 H 根(即使較早已觸及;使可算之根不隨資料之終點而變)、掃描至觸及前遇高或低為缺值(先後不可知;同一根一側已觸及而另一側缺值亦同);已觸及之後之缺值不影響結果(輸入仍於入口整段檢測);其後之根之收缺值亦不影響(只讀其高與低).
 - 觸及之判定與 G3 逐字同式,故 G3 之浮點界線亦同(σ 之平均之捨入使數學上恰等之界偶判為未及;高、低為與收同量級之極端負值時減法溢位而判為觸及).
@@ -272,6 +274,35 @@
 - `model`可為經 JSON 往返者(結果逐位相同);只讀`windows`、`minLongest`、`base`、`coefs`,判準同 E4,有缺值即拋`must be a valid number`(同 E2).
 - 測試:`unit-vol` E5a ~ E5g.
 
+### E6 `fitExcursion(data, probs)`(其後最高、最低之距離之倍數;Gitea #440)
+
+- **倍數 = 以波動為單位之距離之分位**:令 s = `vol[i]` × √`horizon`,上 = ln(其後`horizon`根之最高 ÷ 收_i) ÷ s、下 = ln(收_i ÷ 其後`horizon`根之最低) ÷ s,未越過收_i 者為 0(不為負).機會 p 之倍數 = 全部計入之根之第 (1 − p) 分位(第 7 型;w-statistic `arrQuantile7`).對數比用`src/core/vol.mjs`之`lnRatio`(E4 同源).
+- **計入之根 i**:`lo` ≤ i 且 i + `horizon` < `hi`(同 E4),收_i 可用、`vol[i]` > 0,其後`horizon`根之高、低皆無缺值.`vol[i]`為 0(平盤,無波動可言)或缺值者不計,負值拒收.其後各根之收不看(同 G4).
+- **`horizon`屬各元素**,不為共用之參數:各 horizon 可用各自推估之`vol`,並可合併為一組倍數;每根之權重相同.合併前須先各自定式比較(JSDoc、README 載明).不宜合併者:只有數根之 horizon(極值由有限之點而來,偏低)、`vol`未就各 horizon 分別推估、方向明顯之期間.依據(合成資料之量測):波動固定者,只有數根之 horizon 倍數偏低,其餘相近;波動會回到平時之水準而一律沿用當下之波動者,horizon 愈長則低機會之倍數愈高;改用各 horizon 各自定式之`estimateVol`後差距大減.
+- **無從定出者拋錯**,不回傳任意之值:①計入之根數 × 最小之機會 < 1(該分位只由最大之一兩個值內插);比較時容許 4 × 2^-52 之捨入(如 49 × (1 ÷ 49) 之浮點值小於 1,不容許即誤拒恰足者;2 ~ 2,000 之整數有 216 個如此);②某根之波動極小而倍數溢位:`arrQuantile7`只取有限數,放行即成「去除最遠者之分位」而無訊息,故於計入時即拋,訊息帶`data[j].vol[i]`,只有一側溢位者亦然.波動 × √`horizon`溢位者倍數為 0,照計.
+- 機會嚴格遞減、各在 (0, 1) 內.**輸出之倍數依機會之次序必不變小**(`arrQuantile7`對分位之位置不遞減:同一區間內 a + f × (b − a) 之各步捨入皆單調,而位置距整數在 4 × 2^-52 內者取整,使其不超過 b),故恆通過 E7 之檢查.
+- **理論值**(核對用,不作預設):對數價格為無漂移之布朗運動、每根波動固定且為已知、連續觀察者,一段期間之最高到達某距離之機會為期末超過該距離之 2 倍(反射原理),故機會 p 之倍數為標準常態之第 (1 − p ÷ 2) 分位,與 horizon 無關.每段只觀察 K 點者約低 0.5826 ÷ √K(Broadie、Glasserman、Kou 之離散觀察修正;以每根 1、5、50 步實測,K ≥ 50 時相符至抽樣誤差內).
+- **高、低須為該根真正之極值**:以收盤代入者(每根 1 點),horizon 1 時約半數之根為 0,0.5 之倍數近於 0,數十根時仍低約一成.
+- **耗時**:根數 × `horizon`逐根掃描;20 萬根、`horizon` 2,000 約 0.9 秒,未逾 5 秒,故不用滑動視窗之極值.
+- 限制(JSDoc、README 載明):不含方向,兩側不可相減;`count`不是獨立樣本數;不附任何倍數(D1),由使用方於時間上不重疊之資料、並依波動高低分組核對到達之比例(只看合計會放過「距離不隨波動調整」之缺點).
+- **同類函數之現有落點查核**(dspec〈函數歸屬與數值計算來源〉一):分位在 w-statistic;由高低收與波動組成倍數、缺值與終點之處置為價格序列特有,故在本套件.G6 為照所給之距離記錄各根之結果,E3 為由漂移換算先到哪一側之機率,本函數定「距離應為多少」,三者不重複.**外部套件**:無自寫之統計計算.
+- 測試:`unit-excursion` E6a ~ E6k(獨立參考解`test/tools/refExcursion.mjs`,容差由對數相減之捨入推得;理論值與到達比例之容差由段數推得).
+
+### E7 `estimateExcursion(model, vol, horizon)`(代入;Gitea #440)
+
+- 上 = e^(倍數 × `vol` × √`horizon`) − 1、下 = 1 − e^(−倍數 × `vol` × √`horizon`)(以 expm1 計,距離極小者不失精度),皆為對現價之比例,與 E3、G6 之止損距離同一口徑.
+- **模型之檢查**(`src/core/excursion.mjs`之`readExcursionModel`):只讀`probs`、`up`、`down`;`up`、`down`個數同`probs`、各為非負之數、依次序不得變小(違者拋`invalid model.up[k]: must be not less than the previous element`;防次序放反而照算).經 JSON 往返者結果逐位相同.
+- **極端之距離照數學之值給,不改為`NaN`**(2026-12-29 逐一以 G6、E3 實測):
+
+| 距離 | 何時 | G6 `touchReward` | E3 `driftMove` | 處置與理由 |
+|---|---|---|---|---|
+| 0 | 倍數為 0 | 拋錯 | 拋錯 | 照給:為正確之值(沒有正的距離有這麼高之機會),且下游皆明確拒絕;同`touchBalance`之`sigma`為 0 者由呼叫端轉換(D2) |
+| 1 | 向下之對數距離 > 約 37.43 | 不拋錯,看漲者碰不到止損、看跌者碰不到目標 | 不拋錯 | 照給:為最接近之浮點數,且與 1 − 2^-53 所得之結果相同,只把恰為 1 者改為`NaN`擋不住同樣無意義之鄰近值;於 JSDoc、README 寫明須小於 1 |
+| `NaN` | 向上之對數距離 > 約 709.78 | 視為缺值 | 拋錯 | 超出浮點範圍,同 E5 |
+
+- 倍數先乘波動再乘 √`horizon`:波動 × √`horizon`溢位而倍數為 0 者仍為 0,不成`NaN`.
+- 測試:`unit-excursion` E7a ~ E7d.
+
 ### B1 `baseReturn`、B2 `baseMaRatio`
 
 - B1:close[i] ÷ close[i − S] − 1;B2:close[i] ÷ 近 S 根(含當根)之平均 − 1(逐窗補償加總;含缺值之視窗為`NaN`).測試:`unit-baseline`.
@@ -335,6 +366,7 @@
   - 視窗之平均(`winMean`):同一視窗內之極大值相消而只剩極小值、量級差逾約 1e310 者,極小值失準或得 0(縮放使其成為次正規數或 0).
 - `driftMove`:前提見 E3(連續時間、波動固定、不限期限、不計成本與跳空);止損距離只有波動之數倍者,只看收盤時實際根數明顯較多(README 載有數例,`unit-driftMove` E3f 守之).給`opt.decay`而漂移極強者為`NaN`;給`opt.decay`者`reward`只有絕對精度.倍數小於約 1e-16 時`reach`可因捨入為 1.0000000000000002(`firstPassage`照傳).
 - `fitVol`、`estimateVol`:樣本重疊、校正受厚尾影響、水準改變時偏向定式時之水準(E4);耗時與記憶體隨根數 × 各視窗根數之和成長,20 萬根、視窗最長 2,000 根時定式約 3 秒、行程用量約 1 GB(C3 之逐窗直算不為此放寬).
+- `fitExcursion`、`estimateExcursion`:不含方向、樣本重疊、方向明顯之期間兩側失準;以收盤代入高低者偏低;距離為 0、1、`NaN`者不能當止損距離(E6、E7).
 - `touchReward`、`fitMove`:不計成本與跳空;`count`不是獨立樣本數;分級之比較不設容差(E1).
 - 有效點不足 2 之段判為無趨勢(0),不輸出`NaN`;`regLinearSpline` 秩不足時`vals`全為`NaN`.
 - `spreadOhlc`不檢開、收是否落在 [低, 高] 內.

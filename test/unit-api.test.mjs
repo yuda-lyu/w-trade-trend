@@ -43,7 +43,7 @@ let WITH_OPT = [
 
 describe('unit-api', function() {
 
-    it('A1 入口只有具名匯出(40 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
+    it('A1 入口只有具名匯出(42 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
         //規格: 帳本 A1(建置入口只用具名匯出; 整組以 import * as 取用)
         let names = Object.keys(NAMED).sort()
         assert.ok(!('default' in NAMED))
@@ -60,7 +60,7 @@ describe('unit-api', function() {
         }, TypeError)
         assert.deepStrictEqual(names, [
             'HORIZON_KINDS', 'KINDS', 'LEVELS', 'TURN_TYPES', 'USES',
-            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateMove', 'estimateVol', 'eventFlags', 'eventWithin', 'fitMove', 'fitVol', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
+            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateExcursion', 'estimateMove', 'estimateVol', 'eventFlags', 'eventWithin', 'fitExcursion', 'fitMove', 'fitVol', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
             'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'touchFirst', 'touchReward', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turnTarget', 'turningPoints', 'twoSegmentRate',
         ].sort())
     })

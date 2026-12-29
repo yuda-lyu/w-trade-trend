@@ -37,7 +37,7 @@ describe('unit-readme', function() {
 
     it('D2a 〈用法〉之範例可原樣執行, 各次輸出與所註者(// =>)相同', function() {
         let list = blocks('js')
-        assert.equal(list.length, 3)
+        assert.equal(list.length, 4)
         for (let code of list) {
             let want = [...code.matchAll(/^ *\/\/ => (.*)$/gm)].map((m) => m[1])
             assert.ok(want.length >= 4)

@@ -31,7 +31,7 @@ let longestSpec = (ws) => {
 }
 
 
-//lnRatio, ln(a ÷ b)(a、b 為正數或 NaN): 兩者相近時以 log1p 計, 不因相減失精度; 比值溢位或下溢為 0 者取對數之差
+//lnRatio, ln(a ÷ b)(a、b 為正數或 NaN; fitExcursion 之距離亦用): 兩者相近時以 log1p 計, 不因相減失精度; 比值溢位或下溢為 0 者取對數之差
 let lnRatio = (a, b) => {
     let q = a / b
     return q > 0.5 && q < 2 ? Math.log1p((a - b) / b) : Math.log(a) - Math.log(b)
@@ -100,6 +100,7 @@ export {
     POS_INT,
     readWindows,
     longestSpec,
+    lnRatio,
     squaresOf,
     lnVarOf,
     lnVarsOf,

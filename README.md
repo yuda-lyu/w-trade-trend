@@ -17,9 +17,9 @@ A method library for evaluating trends and turning points of price series: truth
 - 適用:對價格序列求事後之「真值趨勢」(分段線性)與六種轉折,作為研究時之標準答案
 - 適用:把開高低收等序列展開成特徵軸(值、速度、加速度、轉向率),並建立「其後 H 根內有某轉折」或「其後先觸及上方或下方」之目標
 - 適用:以簡單基準(近 S 期報酬、收盤對均線)比較新量,再把檢定結果整理成附穩定等級之條件目錄
-- 適用:把自備之分數(正為看漲、負為看跌)以歷史資料定成各級之表,當下查得方向、先達幾倍止損距離之機率、平均結果與所需根數;已自行估得漂移(每根之期望漲跌)與波動者,直接換算同樣各量;其後之波動可由近期長短視窗之波動推估(只有大小,不含方向)
+- 適用:把自備之分數(正為看漲、負為看跌)以歷史資料定成各級之表,當下查得方向、先達幾倍止損距離之機率、平均結果與所需根數;已自行估得漂移(每根之期望漲跌)與波動者,直接換算同樣各量;其後之波動可由近期長短視窗之波動推估,其後數根內之最高、最低會到多遠再由波動推估,用以定目標與止損之距離(皆只有大小,不含方向)
 - 不適用:AUC、滾動位階、循環位移之檢定、族內校正與分級機率之擬合請用 w-statistic;技術指標之計算請用 w-data-trade
-- 不適用:即時預測或下單訊號(真值用到未來之資料,只作標準答案;`estimateMove` 只查使用端自己定出之表,`estimateVol` 只代入使用端自己定出之式,`driftMove` 只換算使用端自己估得之漂移,本套件不附任何分數、係數或機率);策略之回測請用 w-trade-backtest
+- 不適用:即時預測或下單訊號(真值用到未來之資料,只作標準答案;`estimateMove` 只查使用端自己定出之表,`estimateVol`、`estimateExcursion` 只代入使用端自己定出之式與倍數,`driftMove` 只換算使用端自己估得之漂移,本套件不附任何分數、係數、倍數或機率);策略之回測請用 w-trade-backtest
 
 ## API 一覽
 <!-- wpt:api:start files=WTradeTrend.mjs -->
@@ -53,6 +53,8 @@ A method library for evaluating trends and turning points of price series: truth
 | driftMove | drift, vol, stop, [opt], [opt.multiples], [opt.decay] | 由漂移(每根之期望漲跌)與波動換算方向、先達各倍數止損距離之機率、結果之平均與所需根數 |
 | fitVol | data, windows, horizon, [opt], [opt.minLongest] | 以一段資料定波動之推估式：由近期各視窗之波動，推估其後數根之平均波動 |
 | estimateVol | model, close | 由收盤推估各根其後之波動(代入fitVol所定之式) |
+| fitExcursion | data, probs | 以一段資料定「其後數根內最高、最低會到多遠」之倍數：各機會對應幾倍之「每根波動 × √根數」 |
+| estimateExcursion | model, vol, horizon | 由當下之波動推估其後數根內最高、最低會到多遠(代入fitExcursion所定之倍數) |
 | baseReturn | close, window | 計算簡單基準一：近S期報酬 |
 | baseMaRatio | close, window | 計算簡單基準二：收盤對S期均線 |
 | baseReturnFlat | close, window | 計算無趨勢目標之簡單基準：近S期報酬(baseReturn)之以零為中心之偏離 |
@@ -143,7 +145,7 @@ console.log(f.reach.map((v) => v.toFixed(3)), f.reward.map((v) => v.toFixed(3)),
 - **每根之平均結果恆為漂移**(漂移不消退時):`reward` × 止損距離 ÷ `bars` = |漂移|,與止損距離、倍數怎麼設無關;兩者只改變機率與輸贏大小之搭配,以及交易次數(成本)。此性質只在上一點之前提下成立,給了 `opt.decay` 即不成立。
 - **何時改用別的函數**:有期限,或分數與其後漲跌之關係寫不成漂移者,用 `touchReward`、`fitMove`、`estimateMove`(見〈條件之判定與分級〉〈一〉第 9 點)。能用本函數者,亦須以 `touchReward` 於自己之資料量得之實際比例與根數核對,相符才可採用。
 - **本套件不附任何係數**:漂移與波動由使用方只以當根及其以前之資料估計(波動可用下一節之 `fitVol`、`estimateVol`);有沒有漂移由使用方以對照檢定,並於時間上不重疊之資料重驗。漂移估錯則結果全錯。
-- **精度與超出範圍者**:不給 `opt.decay` 者四個量皆有相對精度;給 `opt.decay` 者為數值解,機率之絕對誤差、根數之相對誤差在 1e-6 內,`reward` 只有絕對精度。下列情形不拋錯,只影響該倍數,`side` 仍為漂移之號:①給 `opt.decay` 而漂移極強(|漂移| × (1 + m) × 止損距離 ÷ 波動² 大於 500;消退極慢或極快者除外,見函數說明)、或 m × 止損距離溢位或下溢為 0 者,四個量為 `NaN`;②平均根數大於 1.8e308 者 `bars` 為 `Infinity`,小於 5e-324 者為 0。
+- **精度與超出範圍者**:不給 `opt.decay` 者四個量皆有相對精度(平均根數小於約 1e-308 者之 `bars`、`reward` 除外,見〈可用之數值範圍〉);給 `opt.decay` 者為數值解,機率之絕對誤差、根數之相對誤差在 1e-6 內,`reward` 只有絕對精度。下列情形不拋錯,只影響該倍數,`side` 仍為漂移之號:①給 `opt.decay` 而漂移極強(|漂移| × (1 + m) × 止損距離 ÷ 波動² 大於 500;消退極慢或極快者除外,見函數說明)、或 m × 止損距離溢位或下溢為 0 者,四個量為 `NaN`;②平均根數大於 1.8e308 者 `bars` 為 `Infinity`,小於 5e-324 者為 0。
 
 ### 由近期之波動推估其後之波動(`fitVol`、`estimateVol`)
 以自己之歷史收盤定出「近期各視窗之波動 ⇒ 其後數根之平均波動」之式,再代入當下之收盤;所得可作 `driftMove` 之波動,或用以定止損距離:
@@ -215,6 +217,106 @@ if (v > 0) {
 - **限制**:①相鄰各根之視窗與其後之根彼此重疊,`count` 不是獨立樣本數,不可據以計算係數之誤差;②`smear` 受少數其後變異極大之根影響;③波動之水準改變時(全部漲跌放大 c 倍),推估之波動只放大 c^(係數之和) 倍,係數之和小於 1 者偏向定式時之水準。新資料上「實際變異 ÷ 推估變異」之平均明顯偏離 1 時,須重新定式。
 - **本套件不附任何係數**:係數由使用方以自己之資料定出,並如上例於時間上不重疊之資料比較,優於單一視窗才採用。結果只描述波動之大小,不含方向。
 
+### 由波動推估其後最高、最低會到多遠(`fitExcursion`、`estimateExcursion`)
+以自己之歷史高低收定出「各機會對應幾倍之波動」,再以當下之波動換算成距離;可用以定目標與止損之距離:
+```js
+import WTradeTrend from 'w-trade-trend'
+
+let W = WTradeTrend
+
+//合成之價格 12,000 根: 波動會聚集(大漲大跌之後多半仍大), 方向隨機; 每根由 20 小步組成, 取其最高、最低與最後
+let seed = 1
+let rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+let level = 0
+let price = 100
+let bars = { high: [], low: [], close: [] }
+for (let i = 0; i < 12000; i++) {
+    level = 0.97 * level + 0.8 * (rnd() - 0.5)
+    let steps = Array.from({ length: 20 }, () => (price *= Math.exp(0.01 * Math.exp(level) * (rnd() - 0.5))))
+    bars.high.push(Math.max(...steps))
+    bars.low.push(Math.min(...steps))
+    bars.close.push(price)
+}
+
+//定式: 只用前 6,000 根. 先定波動之式, 再定其後 10 根內之倍數(機會 50%、20%、10%)
+let probs = [0.5, 0.2, 0.1]
+let volModel = W.fitVol([{ close: bars.close, lo: 0, hi: 6000 }], [5, 20, 60], 10)
+let vol = W.estimateVol(volModel, bars.close)
+let model = W.fitExcursion([{ ...bars, vol, horizon: 10, lo: 0, hi: 6000 }], probs)
+console.log(model.count, model.up.map((v) => v.toFixed(2)), model.down.map((v) => v.toFixed(2)))
+// => 5930 [ '0.46', '1.01', '1.42' ] [ '0.43', '1.05', '1.53' ]
+
+//代入: 最後一根之波動 ⇒ 其後 10 根內, 最高、最低各有 50%、20%、10% 之機會到達之距離(對現價之比例); 模型可先以 JSON 保存
+let r = W.estimateExcursion(JSON.parse(JSON.stringify(model)), vol[11999], 10)
+console.log(r.up.map((v) => v.toFixed(4)), r.down.map((v) => v.toFixed(4)))
+// => [ '0.0096', '0.0214', '0.0301' ] [ '0.0090', '0.0217', '0.0313' ]
+
+//核對: 於時間上不重疊之後 6,000 根, 實際到達之比例應接近所稱之機會; 除全部外, 另依當時之波動分低、高兩半各看
+let reached = (m, v, keep) => {
+    let n = 0
+    let [up, down] = [[0, 0, 0], [0, 0, 0]]
+    for (let i = 6000; i < 11990; i++) {
+        if (keep(i)) {
+            let d = W.estimateExcursion(m, v[i], 10)
+            let top = Math.max(...bars.high.slice(i + 1, i + 11)) / bars.close[i]
+            let bot = Math.min(...bars.low.slice(i + 1, i + 11)) / bars.close[i]
+            n++
+            probs.forEach((_, k) => {
+                up[k] += top >= 1 + d.up[k] ? 1 : 0
+                down[k] += bot <= 1 - d.down[k] ? 1 : 0
+            })
+        }
+    }
+    return [up, down].map((a) => a.map((c) => (c / n).toFixed(2)).join(' ')).join(' | ')
+}
+let mid = vol.slice(6000, 11990).sort((a, b) => a - b)[2995]
+let groups = [() => true, (i) => vol[i] < mid, (i) => vol[i] >= mid]
+groups.forEach((keep) => console.log(reached(model, vol, keep))) //依序為全部、波動低、波動高; 各為 向上 | 向下
+// => 0.50 0.20 0.11 | 0.51 0.17 0.08
+// => 0.50 0.21 0.13 | 0.50 0.18 0.09
+// => 0.50 0.19 0.09 | 0.51 0.17 0.08
+let flat = vol.map(() => 0.01) //對照: 波動一律當成同一值, 即距離固定
+let flatModel = W.fitExcursion([{ ...bars, vol: flat, horizon: 10, lo: 0, hi: 6000 }], probs)
+groups.forEach((keep) => console.log(reached(flatModel, flat, keep)))
+// => 0.51 0.21 0.09 | 0.48 0.19 0.09
+// => 0.34 0.09 0.02 | 0.29 0.05 0.01
+// => 0.69 0.33 0.16 | 0.66 0.33 0.17
+
+//交給 driftMove(看漲, 漂移 0.05%): 止損取向下 20% 之距離, 目標取向上 20% 之距離(換算為止損距離之倍數). 不能當止損距離者(0、1、NaN)先擋下
+let usable = (d) => d > 0 && d < 1
+if (usable(r.down[1]) && r.up[1] > 0) {
+    let e = W.driftMove(0.0005, vol[11999], r.down[1], { multiples: [r.up[1] / r.down[1]] })
+    console.log(e.side, e.reach[0].toFixed(3), e.stop[0].toFixed(3)) //先達目標、先碰止損之機率
+    // => 1 0.625 0.375
+}
+
+//交給 touchReward: 各根之止損距離, 不可用者改為缺值
+let stop = vol.map((v) => (v > 0 ? W.estimateExcursion(model, v, 10).down[1] : NaN)).map((d) => (usable(d) ? d : NaN))
+let t = W.touchReward(bars, bars.close.map(() => 1), stop, 10, { multiples: [1] })
+let part = t.outcome[0].slice(6000, 11990)
+console.log([1, -1, 0].map((k) => (part.filter((v) => v === k).length / part.length).toFixed(2))) //先達目標、先碰止損、期滿之比例
+// => [ '0.20', '0.17', '0.63' ]
+```
+
+- **式子**:對數距離 = 倍數 × 每根波動 × √`horizon`;向上之距離 = e^對數距離 − 1,向下者 = 1 − e^(−對數距離)。倍數為定式之資料上「其後 `horizon` 根之最高(最低)離現價之對數距離 ÷ (每根波動 × √`horizon`)」之第(1 − 機會)分位,未越過現價者計為 0。價位為現價 × (1 + `up`)、現價 × (1 − `down`)。
+- **波動(`vol`)**:每根對數漲跌之標準差,只用當根及其以前之資料估得,上一節之 `estimateVol` 可直接用(其 `horizon` 取相同者)。定式與代入須用同一種波動;換了波動之算法、視窗或 K 線之週期,就要重新定倍數。缺值或為 0 之根不計。
+- **高、低**須為該根真正之最高、最低。只有收盤而以收盤代入者,倍數偏低,`horizon` 愈短愈明顯:`horizon` 為 1 時約半數之根為 0,0.5 之倍數近於 0;數十根時仍低約一成。
+- **`horizon`**:其後之根數,每個元素各給一個。同一標的要用多種 `horizon` 者,先各自定式比較,倍數相近才把各 `horizon` 各列為一個元素而合併為一組。下列情形不宜合併:①只有數根之 `horizon` 與較長者(前者偏低);②`vol` 未就各 `horizon` 分別推估(波動會回到平時之水準,一律沿用當下之波動時,`horizon` 愈長,低機會之倍數愈高);③漲跌方向明顯之期間(`horizon` 愈長,兩側之倍數差愈大)。
+- **計入之根**:`lo`(含)至 `hi`(不含)內,其後 `horizon` 根皆在 `hi` 之前且高低皆無缺值者。`hi` 及其以後之資料不影響結果。計入之根數少於 1 ÷ 最小之機會者拋錯;此只是可計算之下限,要可信須多得多。
+- **怎麼核對**:如上例,倍數只由前段定出,於時間上不重疊之後段數實際到達之比例,與所稱之機會比較;並依當時之波動分組各看。上例之對照(距離固定)全部合看尚可,分開看則波動低時遠少於、波動高時遠多於所稱之機會。
+- **交給 `driftMove`、`touchReward`**:為同一口徑(對收盤之比例),可直接作止損距離,但下列三者不行:
+
+  | 距離 | 何時出現 | `touchReward` | `driftMove` |
+  |---|---|---|---|
+  | 0 | 倍數為 0:定式之資料上沒有任何正的距離有這麼高之機會(機會高、`horizon` 短、以收盤代入高低者常見) | 拋錯 | 拋錯 |
+  | 1(只有向下) | 對數距離大於約 37.4 | 不拋錯,但該價位為 0,看漲者碰不到止損、看跌者碰不到目標,結果沒有意義 | 不拋錯,結果沒有意義 |
+  | `NaN`(只有向上) | 對數距離大於約 709.8 | 視為缺值 | 拋錯 |
+
+  後二者多半是波動之單位弄錯(例:以 2 表示 2%,應為 0.02)。`driftMove` 不限期限,先達之機率不限於其後 `horizon` 根內;要含期限者以 `touchReward` 量。
+- **理論值**:對數價格為無漂移之布朗運動、每根波動固定且為已知、高低為連續觀察所得時,機會 50%、20%、10%、5% 之倍數為 0.674、1.282、1.645、1.960(標準常態之第(1 − 機會 ÷ 2)分位),與 `horizon` 無關。實際資料不合此條件(每根內之成交點數有限亦使倍數偏低,`horizon` 愈短愈明顯),倍數一律由資料定;此值只供核對量級。
+- **限制**:①不含方向,兩側各自計算,同一段期間內可能都到達,兩側之倍數或機會不可相減為方向;②套用於漲多之期間者低估向上之距離、跌多之期間者低估向下之距離,`horizon` 愈長愈明顯;③相鄰各根之其後 `horizon` 根彼此重疊,`count` 不是獨立樣本數。
+- **本套件不附任何倍數**:由使用方以自己之資料定出,並如上例核對後才採用。
+
 #### Example:
 > **Link:** [[dev source code](https://github.com/yuda-lyu/w-trade-trend/blob/master/g.mjs)]
 ```alias
@@ -266,11 +368,12 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
 | 目標 | `eventWithin(flags, horizon)`、`touchBalance(bars, horizon, opt)`、`touchFirst(bars, horizon, opt)`、`touchReward(bars, side, stop, horizon, opt)` | 其後 H 根內有事件;其後之價格碰觸(計根數);其後先觸及上方(1)或下方(0)(看先後,與 `touchBalance` 同一 σ,兩者不得互代);照呼叫端所給之方向與止損距離,其後先達 m 倍止損距離(1)、先碰止損(−1)或期滿(0),並給以止損距離為單位之結果與所需根數(同一根兩側皆觸及以碰止損計,`touchFirst` 於此為 `NaN`) |
 | 方向與幅度之推估 | `fitMove(data, opt)`、`estimateMove(model, score)`、`driftMove(drift, vol, stop, opt)` | 分數之號為方向、絕對值分級:`fitMove` 於一段資料定各級之表(先達、先碰止損之比例由 w-statistic `fitGradeProbs`、結果與所需根數之平均由 `fitGradeMeans` 計算),分數與 `touchReward` 所用之方向不同號即拋錯(防錯開一根);`estimateMove` 以當下之分數查表,分數為 0 或缺值者不出手。模型只含有限數,可存為 JSON。用法與三項限制見〈條件之判定與分級〉〈一〉第 9 點。`driftMove` 不查表:由使用端估得之漂移、波動與止損距離換算同樣四個量(機率與根數由 w-statistic `firstPassage` 計算;不限期限;漂移會消退者給 `opt.decay`),用法與前提見〈由漂移與波動換算〉 |
 | 波動之推估 | `fitVol(data, windows, horizon, opt)`、`estimateVol(model, close)` | 由近期各視窗之波動推估其後數根之平均波動:`fitVol` 於一段資料定式(對數變異之最小平方,由 w-statistic `regMpLine` 計算;由對數還原之偏差已校正),`estimateVol` 代入收盤得各根之值(只用當根及其以前)。模型只含有限數,可存為 JSON。用法、視窗之選法與限制見〈由近期之波動推估其後之波動〉 |
+| 其後最高、最低之距離之推估 | `fitExcursion(data, probs)`、`estimateExcursion(model, vol, horizon)` | 其後數根內之最高、最低各有某機會到達之距離:`fitExcursion` 於一段資料定各機會對應幾倍之「每根波動 × √根數」(第 7 型分位,由 w-statistic `arrQuantile7` 計算),`estimateExcursion` 以當下之波動換算為對現價之比例,供定目標與止損之距離。模型只含有限數,可存為 JSON;不含方向。用法、何時不能當止損距離與限制見〈由波動推估其後最高、最低會到多遠〉 |
 | 簡單基準 | `baseReturn(close, window)`、`baseMaRatio(close, window)`、`baseReturnFlat(close, window)`、`baseMaFlat(close, window)` | 近 S 期報酬;收盤對 S 期均線;後二者為其以零為中心之偏離 −\|ln(比)\|,供「無趨勢」之目標用(以序列自身之中位折疊之基準於持續之漲勢中失準,基準點須為目標定義上之零點) |
 | 條件目錄 | `stabilityLevel(segments)`、`makeEntry(fields)`、`LEVELS`、`HORIZON_KINDS`、`USES` | 穩定等級(發現段須通過且經族內校正;方向相反之通過段 ⇒ none、`conflict: true`);目錄之一條 |
 | 對照(價格序列之重抽) | `flipFlags(n, opt)`、`flipBars(bars, flags, opt)` | 保漂移之正負號重抽:旗標為 1 之根其對數報酬 r 改為 2μ − r(開高低收一併鏡射;主動買量改為成交量 − 主動買量;成交量不變);各根以機率 1/2 獨立反號時漂移保留(μ 取預設)、各根偏離漂移之方向與其前後之關係被打亂(幅度、成交量及兩者之關係保留),作為「方向無訊號」之對照;目標由事後真值而來者之檢定須以此整條重算(見〈條件之判定與分級〉〈一〉第 6 點)。`flipFlags` 產生可播種之旗標(`opt.seed`,亂數為 wsemi `pseudoRandom` 之 MT19937;或自給 `opt.rng`),旗標亦可由呼叫端另給;多個標的共用同一份旗標可保留同一時刻之同步 |
 
-**一般統計歸 w-statistic,本套件不轉匯出**:AUC(`rocAuc`)、滾動位階(`rollingRank`)、滾動相關(`rollingCorr`、`rollingCorrMean`)、段之對齊(`trimRange`)、循環位移之檢驗(`shiftCapacity`、`makeShifts`、`shiftAuc`、`shiftMeanDiff`)、族內校正(`familyMaxZ`)、單尾 p(`oneTailP`)、分級與機率函數(`gradeQuantile`、`gradeCount`、`gradeCell`、`fitGradeProbs`、`evalGradeProbs`)、分級之平均(`fitGradeMeans`)、首次到達之機率與平均步數(`firstPassage`)、多變數之直線迴歸(`regMpLine`)、分段線性回歸(`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`)請自 w-statistic 匯入。
+**一般統計歸 w-statistic,本套件不轉匯出**:AUC(`rocAuc`)、滾動位階(`rollingRank`)、滾動相關(`rollingCorr`、`rollingCorrMean`)、段之對齊(`trimRange`)、循環位移之檢驗(`shiftCapacity`、`makeShifts`、`shiftAuc`、`shiftMeanDiff`)、族內校正(`familyMaxZ`)、單尾 p(`oneTailP`)、分級與機率函數(`gradeQuantile`、`gradeCount`、`gradeCell`、`fitGradeProbs`、`evalGradeProbs`)、分級之平均(`fitGradeMeans`)、首次到達之機率與平均步數(`firstPassage`)、多變數之直線迴歸(`regMpLine`)、第 7 型分位(`arrQuantile7`)、分段線性回歸(`segmentKnots`、`segmentKnotsAvg`、`regLinearSpline`)請自 w-statistic 匯入。
 
 ## Parameters
 
@@ -289,7 +392,8 @@ let entry = W.makeEntry({ id: 'c1', condition: '...', horizon: { kind: 'mid', ba
   - 視窗之平均(`touchBalance` 之 σ、`baseMaRatio`、`twoSegmentRate`):同一視窗內之極大值正負相消而只剩極小值、兩者之量級差逾約 1e310 者,剩餘之極小值失準或得 0。
   - `driftMove`:漂移、波動、止損距離、倍數合起來使平均根數小於約 1e-308 者,`bars` 與 `reward` 只剩絕對精度;其餘超出範圍之情形見〈由漂移與波動換算〉。
   - `touchReward`:倍數 × 止損距離溢位或下溢為 0 者,該倍數之各量為 `NaN`,其餘倍數照給。
-- **耗時**:`driftMove` 不給 `opt.decay` 時每個倍數約數微秒,給 `opt.decay` 時為數值解,每個倍數多為 1 毫秒以內,漂移極強者可達數十毫秒,逐根大量換算者宜留意。`fitVol`、`estimateVol` 隨根數乘以各視窗根數之和線性成長:視窗為 5、20、200、2,000 根時,1 萬、5 萬、20 萬根之 `fitVol` 約 0.15、0.7、2.7 秒,`estimateVol` 約 0.08、0.4、1.7 秒(一般桌上型電腦);行程之記憶體用量約 0.15、0.4、1 GB。`trendSegments`(`trendOf`)隨點數之平方成長(點數加倍約為 4 倍),未給 `opt.lambda` 時為求懲罰至多重算約 49 次;同步執行,長序列宜先聚合為較粗之週期。其餘函數隨根數(乘以視窗或期限之根數)線性成長。
+  - `fitExcursion`:某根之波動極小而「對數距離 ÷ (波動 × √`horizon`)」溢位者拋錯(帶索引),不略去該根。`estimateExcursion`:向上之距離溢位者為 `NaN`,向下者捨入為 1,見〈由波動推估其後最高、最低會到多遠〉。
+- **耗時**:`driftMove` 不給 `opt.decay` 時每個倍數約數微秒,給 `opt.decay` 時為數值解,每個倍數多為 1 毫秒以內,漂移極強者可達數十毫秒,逐根大量換算者宜留意。`fitVol`、`estimateVol` 隨根數乘以各視窗根數之和線性成長:視窗為 5、20、200、2,000 根時,1 萬、5 萬、20 萬根之 `fitVol` 約 0.15、0.7、2.7 秒,`estimateVol` 約 0.08、0.4、1.7 秒(一般桌上型電腦);行程之記憶體用量約 0.15、0.4、1 GB。`fitExcursion` 約隨根數 × `horizon` 線性成長:`horizon` 為 30、500、2,000 時,1 萬根約 0.01、0.02、0.04 秒,5 萬根約 0.05、0.1、0.2 秒,20 萬根約 0.2、0.4、0.9 秒;行程之記憶體用量於 20 萬根時約 0.2 GB。`trendSegments`(`trendOf`)隨點數之平方成長(點數加倍約為 4 倍),未給 `opt.lambda` 時為求懲罰至多重算約 49 次;同步執行,長序列宜先聚合為較粗之週期。其餘函數隨根數(乘以視窗或期限之根數)線性成長。
 
 ## 條件之判定與分級(做法與已檢定之實例)
 
