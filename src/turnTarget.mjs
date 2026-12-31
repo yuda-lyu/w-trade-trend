@@ -25,8 +25,8 @@ let TURN_KEYS = TURN_TYPES.map((t) => t.key)
  * @param {String} turn 輸入轉折之種類：'A1'、'A2'、'A3'、'B1'、'B2'或'B3'(見TURN_TYPES)，無效時拋錯
  * @param {Integer} horizon 輸入H正整數(數字字串可；其後H根)，無效時拋錯
  * @param {Object} [opt={}] 輸入設定物件，預設{}；同trendStates：opt.firstIndex、opt.lastIndex與opt.n為決定對齊之嚴格鍵，給了而無效即拋錯(opt給了而非一般物件亦拋錯)
- * @param {Array} [opt.firstIndex] 輸入粗週期各點對映到細週期之第一根之根序陣列，預設不給(不對映)；轉折日之細根被標為新段，以收盤為基準者用opt.lastIndex；不得與opt.lastIndex同時給
- * @param {Array} [opt.lastIndex] 輸入粗週期各點對映到細週期之最後一根之根序陣列(以粗週期之收盤為基準者用；狀態與轉折之對映同trendStates、turningPoints)，預設不給(不對映)；不得與opt.firstIndex同時給
+ * @param {Array} [opt.firstIndex] 輸入粗週期各點對映到細週期之第一根之根序陣列(元素為0～4294967294之整數、嚴格遞增、長度 = 粗週期之點數 = 最後一段之b + 1)，預設不給(不對映)；轉折日之細根被標為新段，以收盤為基準者用opt.lastIndex；不得與opt.lastIndex同時給
+ * @param {Array} [opt.lastIndex] 輸入粗週期各點對映到細週期之最後一根之根序陣列(規則同firstIndex；以粗週期之收盤為基準者用；狀態與轉折之對映同trendStates、turningPoints)，預設不給(不對映)；不得與opt.firstIndex同時給
  * @param {Integer} [opt.n] 輸入細週期之根數正整數(給opt.firstIndex或opt.lastIndex時必給)
  * @returns {Object} 回傳{ label, domain }(皆為陣列，長度 = 各根之狀態之長度；label為0、1或NaN，domain為1或NaN)
  * @example

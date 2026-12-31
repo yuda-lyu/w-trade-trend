@@ -4,8 +4,9 @@
 
 ## 版本與最近驗證
 
-- `package.json` version 1.0.35(版號由發布流程升,本套件之工作不自改).
-- ec1947(2026-12-29,Gitea #440;晚於 1.0.35):
+- `package.json` version 1.0.36(版號由發布流程升,本套件之工作不自改).
+- ir1995(2026-12-31,晚於 1.0.36;只改文件,程式碼以語法樹比對證明未變):README 並列比較之日線 14 日尺度一句改為條件 4 與成交量權重之版本皆可由 w-data-trade 取得(原寫後者須使用方自行計算);`turnTarget`之 JSDoc 補`opt.firstIndex`、`opt.lastIndex`各元素之範圍.`npm test` 217 passing、0 failing(21 檔).
+- 1.0.36 所含(ec1947,2026-12-29,Gitea #440):
   - 新增`fitExcursion`(E6)、`estimateExcursion`(E7):由當下之波動推估其後數根內最高、最低會到多遠;倍數由資料定,本套件不附;分位由 w-statistic `arrQuantile7`計算;共用之讀取在`src/core/excursion.mjs`(不匯出).
   - 高 >= 低之檢測自`readBars`抽出為`checkHighLow`,兩處共用;既有函數之結果與訊息不變(`touchBalance`、`touchFirst`、`touchReward`各 6,000 案、`fitVol`與`estimateVol`各 600 案新舊對拍 0 差異).
   - 最近驗證:`npm test` 217 passing、0 pending、0 failing(21 檔);`src/`改動行之機械變異 323 項,殺死 310 項,補案後再殺 5 項,其餘存活 8 項為等價(各附哨兵);各規則逐條改壞 34 項全數轉紅;eslint 0 錯;暫存夾建置之 UMD 匯出 42 個(版控之`dist/`未更新,由發布流程重建).
