@@ -9,9 +9,9 @@ import { winMean } from './num.mjs'
 let POS_INT = [{ min: 1 }, 'a positive integer']
 
 
-//readWindows, 各視窗之根數: 嚴格遞增之正整數, 至少 1 個(fitVol 之 windows 與模型同一判準)
-let readWindows = (v, name) => {
-    let ws = readIntsIn(v, name, ...POS_INT)
+//readWindows, 各視窗之根數: 嚴格遞增之正整數, 至少 1 個(fitVol 之 windows 與模型、pairLead 之 leads 與 places 同一判準; 下限不為 1 者另給 spec)
+let readWindows = (v, name, spec = POS_INT) => {
+    let ws = readIntsIn(v, name, ...spec)
     if (ws.length < 1) {
         throw fail(name, 'a non-empty array')
     }

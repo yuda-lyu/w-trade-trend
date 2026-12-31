@@ -57,13 +57,14 @@
 - 收錄底線:**發現段通過且經族內校正**,且至少兩段同方向通過 ⇒ 收;**任一段方向相反而通過 ⇒ 不收(none)並標 conflict**(審計 F5,原則 3 衝突收嚴).標穩定等級(三段 / 兩段 / 線索〔另列一區,不收錄〕).
 - 不以倍數之高低為收錄條件;含定義成分者照收,但歸於用途`state`.
 
-### M7 推估機率函數(在 w-statistic;方向與幅度之表為本套件之 E1、E2,由漂移換算為 E3,波動之推估為 E4、E5,其後最高、最低之距離為 E6、E7)
+### M7 推估機率函數(在 w-statistic;方向與幅度之表為本套件之 E1、E2,由漂移換算為 E3,波動之推估為 E4、E5,其後最高、最低之距離為 E6、E7,兩條序列之相對強弱為 E8)
 
 - 條件以門檻化之位階表達;各級之機率 = 發現段之實際比例;檢核級序、校準、Brier 技巧分數;用級不用絕對機率;格內樣本 < 30 者退回基本比例.
 - 同時要方向、幅度、機率、時間者用`fitMove`、`estimateMove`(E1、E2):比例與平均之計算仍在 w-statistic,本套件只負責分數之號與結果之對位、分級、合併為一表.
 - 關係已能寫成漂移(每根之期望漲跌)且不限期限者用`driftMove`(E3):不必每一級各有足夠之根數,止損距離與倍數可任意換;代價為依賴 E3 之前提,須以`touchReward`之實際比例核對.機率與步數之公式仍在 w-statistic.
 - 其後波動之大小用`fitVol`、`estimateVol`(E4、E5):只有大小,不含方向;所得可作`driftMove`之波動,或用以定`touchReward`之止損距離.迴歸之計算仍在 w-statistic.
 - 其後最高、最低會到多遠用`fitExcursion`、`estimateExcursion`(E6、E7):以波動為單位之倍數,供定目標與止損之距離;不含方向,先到哪一側仍由 E3 或 G6 答.分位之計算仍在 w-statistic.
+- 兩條序列何者其後較強用`pairLead`(E8):只給讀數與每根波動,換成幅度之係數由使用端以自己之資料定出並於不重疊之資料核對;規律本身未檢定.
 
 ## 二、軸(輸入空間)
 
@@ -71,7 +72,7 @@
 - **結構類序列**(旗標、位置、時刻、段、`firstIndex`、`lastIndex`):元素無效即拋錯(帶索引);整數欄以 wsemi `iseint`判定(轉換有精度遺失之數字字串如`'1.00000000000000001'`、`'9007199254740993'`不算整數);索引與長度限於陣列可有之範圍.
 - **值域類序列**(收盤 > 0、方向 −1/0/1、機率 [0, 1]):缺值為 `NaN`;有效數字而超出值域即拋錯.
 - **鍵序列**(`groupRuns`):字串或有限數;以`===`比較(`1`與`'1'`不同、`+0`與`−0`相同);只合併相鄰者;空陣列.
-- **巢狀與跨欄之約束**:跨欄等長(`bars`之三欄、`axes[i]`、`columns[i].values`、`srcTimes`/`srcValues`、`firstIndex`或`lastIndex`與粗點數);跨欄數值(高 ≥ 低、`n` > `firstIndex`或`lastIndex`之末值、`n`須與`firstIndex`或`lastIndex`並給、二者不得同時給、段之連續);陣列內唯一與列舉(欄名、段名、`labels`、`kinds`、`HORIZON_KINDS`、`USES`);凍結與其後改寫原輸入之隔離(`makeEntry`含`overlaps[i]`).
+- **巢狀與跨欄之約束**:跨欄等長(`bars`之三欄、`closeA`與`closeB`、`axes[i]`、`columns[i].values`、`srcTimes`/`srcValues`、`firstIndex`或`lastIndex`與粗點數);跨欄數值(高 ≥ 低、`n` > `firstIndex`或`lastIndex`之末值、`n`須與`firstIndex`或`lastIndex`並給、二者不得同時給、段之連續);陣列內唯一與列舉(欄名、段名、`labels`、`kinds`、`HORIZON_KINDS`、`USES`);凍結與其後改寫原輸入之隔離(`makeEntry`含`overlaps[i]`).
 - **選填欄之未給**:`undefined`與`null`皆為未給(`code`、`use`、`overlaps`、`limits`、`corrected`、`columns[i].signed`、opt 之各鍵);機率類(`prob`、`base`、`coverage`)可缺值,`overlaps[i].share`不可.
 - **參數**:未給(`undefined`、`null`)/ 合法 / 數字字串 / 型別錯 / 範圍外 / 讀取即拋錯之存取器;`opt`本身:未給 / 一般物件 / 陣列、Map、函數、原始值、已撤銷之 Proxy.
 - **界**:恰在門檻(含等號:|slope| = minSlope、r2 = minR2、chg = q × sres、觸及之界、`maxAge`)/ 數學上相等而浮點差 1 ulp / 段之首尾 / 其後不足 H 根 / 變異為 0 / 0 < σ < 機器精度 ÷ 2.

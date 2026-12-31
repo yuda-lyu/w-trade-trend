@@ -38,12 +38,13 @@ let WITH_OPT = [
     ['fitVol', (o) => NAMED.fitVol(VOLS, [1, 3], 1, o), true],
     ['flipFlags', (o) => NAMED.flipFlags(3, o), true],
     ['flipBars', (o) => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], o), true],
+    ['pairLead', (o) => NAMED.pairLead([1, 2, 4, 2, 4, 8, 16], [1, 2, 1, 2, 8, 4, 8], 2, [1], [3], o), true],
 ]
 
 
 describe('unit-api', function() {
 
-    it('A1 入口只有具名匯出(42 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
+    it('A1 入口只有具名匯出(43 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
         //規格: 帳本 A1(建置入口只用具名匯出; 整組以 import * as 取用)
         let names = Object.keys(NAMED).sort()
         assert.ok(!('default' in NAMED))
@@ -60,7 +61,7 @@ describe('unit-api', function() {
         }, TypeError)
         assert.deepStrictEqual(names, [
             'HORIZON_KINDS', 'KINDS', 'LEVELS', 'TURN_TYPES', 'USES',
-            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateExcursion', 'estimateMove', 'estimateVol', 'eventFlags', 'eventWithin', 'fitExcursion', 'fitMove', 'fitVol', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue',
+            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateExcursion', 'estimateMove', 'estimateVol', 'eventFlags', 'eventWithin', 'fitExcursion', 'fitMove', 'fitVol', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue', 'pairLead',
             'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'touchFirst', 'touchReward', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turnTarget', 'turningPoints', 'twoSegmentRate',
         ].sort())
     })
@@ -124,6 +125,8 @@ describe('unit-api', function() {
             [() => NAMED.driftMove(0.003, 0.02, 0.05, { multiples: SECRET }), 'invalid opt.multiples: must be an array'],
             [() => NAMED.driftMove(0.003, 0.02, 0.05, { decay: SECRET }), 'invalid opt.decay: must be a positive number'],
             [() => NAMED.fitVol(VOLS, [1, 3], 1, { minLongest: SECRET }), 'invalid opt.minLongest: must be an integer greater than the second longest window (if any) and not greater than the longest window'],
+            [() => NAMED.pairLead([1, 2], [2, 1], 1, [1], [2], { minShare: SECRET }), 'invalid opt.minShare: must be a number within (0, 1]'],
+            [() => NAMED.pairLead([1, 2], [2, 1], 1, [1], [2], { clip: SECRET }), 'invalid opt.clip: must be a positive number'],
         ]
         for (let [f, msg] of cases) {
             throwsMsg(assert, f, msg, SECRET)

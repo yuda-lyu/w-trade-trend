@@ -28,6 +28,7 @@ import fitVol from './fitVol.mjs'
 import estimateVol from './estimateVol.mjs'
 import fitExcursion from './fitExcursion.mjs'
 import estimateExcursion from './estimateExcursion.mjs'
+import pairLead from './pairLead.mjs'
 import baseReturn from './baseReturn.mjs'
 import baseMaRatio from './baseMaRatio.mjs'
 import baseMaFlat from './baseMaFlat.mjs'
@@ -86,6 +87,8 @@ export {
     //其後最高、最低之距離之推估
     fitExcursion,
     estimateExcursion,
+    //兩條序列之相對強弱
+    pairLead,
     //簡單基準
     baseReturn,
     baseMaRatio,
