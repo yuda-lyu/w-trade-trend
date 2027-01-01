@@ -1,5 +1,5 @@
 import arrQuantile7 from 'w-statistic/src/arrQuantile7.mjs'
-import { fail, toNum, readArr, readObj, readPositives, readInt, readList } from './core/check.mjs'
+import { fail, toNum, readArr, readObj, readPositives, readInt, readList, readRange } from './core/check.mjs'
 import { checkHighLow } from './core/bars.mjs'
 import { lnRatio } from './core/vol.mjs'
 import { readProbs } from './core/excursion.mjs'
@@ -31,11 +31,7 @@ let readItem = (x, nm) => {
     checkHighLow(high, low, nm)
     let vol = read('vol', readVols)
     let h = readInt(get('horizon'), `${nm}.horizon`, { min: 1 }, 'a positive integer')
-    let lo = readInt(get('lo'), `${nm}.lo`, { min: 0 }, 'a non-negative integer')
-    let hi = readInt(get('hi'), `${nm}.hi`, { min: 0 }, 'a non-negative integer')
-    if (!(lo < hi && hi <= close.length)) {
-        throw fail(`${nm}.hi`, 'an integer with lo < hi <= the length of close')
-    }
+    let { lo, hi } = readRange(get, nm, close.length, 'close')
     return { nm, high, low, close, vol, h, lo, hi }
 }
 

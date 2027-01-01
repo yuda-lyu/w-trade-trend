@@ -118,3 +118,31 @@
 - **限制**:相鄰各根之視窗高度重疊,根數不是獨立樣本數;只比兩條之相對強弱,不含整體漲跌;不計成本.
 - **同類函數之現有落點查核**(dspec〈函數歸屬與數值計算來源〉一):w-statistic 之`rollingCorr`(相關)、`rollingResid`(對另一條之殘差)、`rollingRank`(單一序列之位階)與 w-data-trade 之動量、通道類(單一序列)皆無同義者;本套件之`normCore`(X2)以窗之高低正規化而含缺值即無值、全同為 0,處置不同.漲跌、缺值計數、視窗平均沿用`lnRatio`、`missingPrefix`、`winMean`.**外部套件**:只有平均、極值與累加,無須外部函數.
 - 測試:`unit-pairLead` E8a ~ E8o(含 E8f2;獨立參考解`test/tools/refPair.mjs`以另一種對數式、往回累加之路徑與逐根推得之容差對 2,000 組亂數比對);`unit-api` A1、C1a、C1b;`unit-readme` D2a.
+
+### E12 `fitLagMove(data, lag, scaleWindow, opt)`(剛好相隔 lag 根之漲跌之定式)
+
+- **用途**:下一根之漲跌與剛好 `lag` 根以前那一根有關、而把近幾根加總會攤薄者(相關之一根只佔 `lag` 分之一),只取相隔恰為 `lag` 根之一對定斜率.`lag`、`scaleWindow` 由使用端定.
+- **定義**(第 i 根只用第 i 根及其以前之收盤;`src/core/lag.mjs` 之 `standardOf`,與 E13 共用):
+  - r_i = ln(收_i ÷ 收_(i−1))(`src/core/vol.mjs` 之 `lnRatio`),|r_i| ≤ 2^-46 者記為 0(C3);sd_i = 近 `scaleWindow` 根(含當根)r 之均方根,其中任一缺值或全無漲跌者無值(`squaresOf`).
+  - 缺值之根與其後一根無漲跌,缺值自其後重新累計,不跨根計(同 E4;與 E8 之跨根換算不同:本函數以固定間隔對位,跨多根之漲跌對不上單一之根).
+  - z_i = r_i ÷ sd_(i−1),截於 ±`cap`;sd_(i−1) 無值、r_i 缺值者無值.
+  - 計入之根:`lo` ≤ i < `hi`,x = z_(i−`lag`)、y = z_i 皆有值(i − `lag` 與尺度可早於 `lo`);`hi` 及其以後之收盤不影響結果.
+  - `slope` = Σxy ÷ Σx²;`t` = Σxy ÷ √Σ(xy)²;不含截距、不扣平均;全部序列合併,每根權重相同;`count` = 計入之根數.`t`即`slope`除以「以斜率 0 之下之殘差(= y)算之異質變異穩健標準誤」√Σ(xy)² ÷ Σx²(代數恆等).
+  - 相隔之根數以**陣列之位置**計(`close`無時間欄):缺根須以缺值列補位,略去缺根即錯位.
+  - 無可計之根或其 x 皆為 0 者拋固定訊息;y 皆為 0 者 `slope`、`t` 為 0(不作 0 ÷ 0).
+- **輸入**:`data` 同 E4 之形 `{ close, lo, hi }`(`lo`、`hi` 必給;讀取與檢測為 `src/core/check.mjs` 之 `readCloseRange`,由 `fitVol` 抽出而二者共用,`fitVol` 之行為不變);`lag`、`scaleWindow` 為正整數;`opt.cap`(嚴格鍵;正數,預設 3;**`null` 為有效值**〔不截〕,`undefined` 取預設).
+- **回傳** `{ lag, scaleWindow, cap, slope, t, count }`:所含之數皆為有限數(`cap` 可為 `null`),不含 −0,可存為 JSON.
+- **數值**:x、y 各以 2 之冪縮放(精確)後,斜率由 w-statistic `regLine`(`useRegIntercept: false`)、`t` 之分子分母由 `ssSum` 補償加總;極小之 `cap` 下之平方不下溢.
+- **`cap` 對 `slope` 之影響**(合成資料:下一根 = β × `lag` 根以前者 + 雜訊,β = 0.1、`lag` 5、4 萬根,`scaleWindow` 20 與 180,含與不含波動群聚;`slope` ÷ β):常態雜訊時不截 0.89～1.01、`cap` 3 為 0.92～1.01、`cap` 1 為 0.89～0.92;厚尾 t(3) 雜訊時不截 0.69～0.94(尺度窗短者低)、`cap` 3 為 0.93～1.06、`cap` 1 為 1.03～1.12.故 `slope` 是截尾後之 z 之斜率,不是 β 之不偏估計;預設 3 維持.
+- **判讀與限制**(JSDoc、README 載明):掃描多個 `lag` 而挑最大者須以全族之最大值校正(固定作法:`flipFlags`、`flipBars` 重抽價格,全部 `lag` 重算,取各次最大 |t| 之分布),`t` 不作成立之證據;`t` 以各根之 xy 互不相關為前提;有固定漂移之序列於各 `lag` 皆得正之 `slope`;`slope` 隨年代改變須重驗;單根之期望常小於成本.本套件不附任何係數(D1).
+- **同類函數之現有落點查核**(dspec〈函數歸屬與數值計算來源〉一):過原點之直線迴歸歸 w-statistic(`regLine`,本函數引用);其 `rollingCorr` 等無「以前一根之尺度標準化、固定間隔對位」之定義,該部分為本套件之定義.`signFlipMaxZ` 為各期值之和之族內校正,所校之對象不同.w-data-trade(1.0.115)之 `calc*` 無固定間隔兩根之斜率;其 `calcVolx` 之 `varRatio` 為相隔 `vrLag` 根之收盤差之變異數比,是逐根之特徵,不定式、不代入.
+- 測試:`unit-lagMove` E12a ~ E12j(獨立參考解 `test/tools/refLag.mjs`:依定義逐點直算,不用 `src` 之任何函數;手算、合併與起訖、缺值、界線、`cap`、合成之已知斜率、尺度與變號、隨機序列、缺列之對位);`unit-api` A1、C1a、C1b.
+
+### E13 `estimateLagMove(model, close)`(代入)
+
+- 第 i 個 = `slope` × z_(i+1−`lag`) × sd_i(口徑同 E12;`lag` 為 1 者用到當根),即站在第 i 根收盤時第 i + 1 根之預期對數漲跌;長度同輸入.
+- `NaN`:sd_i 無值(歷史不足、缺值、近 `scaleWindow` 根全無漲跌)、所用之 z 無值(索引 < 0 者亦然)、結果超出浮點範圍.不含 −0.
+- 耗時:根數 × `scaleWindow`(逐窗直算,C3;E12 同),與 `lag` 無關;20 萬根、`scaleWindow` 2,000 約 1.2 秒.
+- 模型:只讀 `lag`、`scaleWindow`、`cap`、`slope`;`cap` 須為正數或 `null`(欄位不存在者拒);`t`、`count` 與多餘之欄不讀;經 JSON 往返者結果逐位相同.讀取為 `core/lag.mjs` 之 `readLagModel`.
+- **口徑**:值為「對數」漲跌之期望,與對收盤之比例之期望差約每根變異之一半;E3 之 `drift` 為對收盤之比例且假定逐根持續,不可逕代.
+- 測試:`unit-lagMove` E13a ~ E13h(E13h 隨機序列與隨機模型;C2 = E13c),C1.

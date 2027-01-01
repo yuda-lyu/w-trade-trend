@@ -57,6 +57,44 @@ let barsOf = (n, seed) => {
 }
 
 
+//randomBars, 敵意取向之隨機 K 線(供與參考解比對): 有週期之波動、缺值(NaN、null、空字串)、高 = 低 = 收之常數段、只差捨入之段、大跳與巨幅高低, 價位跨 1e-6 ~ 1e9
+let randomBars = (rnd, n, P) => {
+    let int = (a, b) => a + Math.floor(rnd() * (b - a + 1))
+    let pick = (a) => a[int(0, a.length - 1)]
+    let gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd())
+    let c = pick([1e-6, 1, 123.45, 1e4, 1e9])
+    let vol = pick([1e-3, 0.01, 0.05, 0.3])
+    let mult = Array.from({ length: P }, () => Math.exp(gauss() * 0.6))
+    let out = { high: [], low: [], close: [], first: int(0, P - 1) }
+    let push = (high, low, close) => {
+        out.high.push(high)
+        out.low.push(low)
+        out.close.push(close)
+    }
+    while (out.close.length < n) {
+        let u = rnd()
+        if (u < 0.05) {
+            //常數段, 或只差捨入之段
+            let up = u < 0.03 ? c : c * (1 + Number.EPSILON)
+            for (let k = int(1, 12); k > 0 && out.close.length < n; k--) {
+                push(up, c, k % 2 === 1 ? up : c)
+            }
+            continue
+        }
+        let sd = vol * mult[(out.first + out.close.length) % P]
+        c *= Math.exp(sd * gauss() + (rnd() < 0.01 ? pick([-3, -1, 1, 3]) : 0))
+        push(c * Math.exp(Math.abs(gauss()) * sd + (rnd() < 0.005 ? 5 : 0)), c * Math.exp(-Math.abs(gauss()) * sd), c)
+    }
+    let miss = rnd() < 0.6 ? 0.03 : 0
+    for (let k = 0; k < n; k++) {
+        if (rnd() < miss) {
+            out[pick(['close', 'close', 'high', 'low'])][k] = pick([NaN, null, ''])
+        }
+    }
+    return out
+}
+
+
 //sameArr, 逐元素 Object.is 相同(型別陣列與陣列皆可)
 let sameArr = (a, b) => {
     if (a.length !== b.length) {
@@ -112,4 +150,4 @@ let throwsMsg = (assert, fn, msg, secret) => {
 }
 
 
-export { lcg, logPricePath, distinct, barsOf, sameArr, sameDeep, throwsMsg }
+export { lcg, logPricePath, distinct, barsOf, randomBars, sameArr, sameDeep, throwsMsg }

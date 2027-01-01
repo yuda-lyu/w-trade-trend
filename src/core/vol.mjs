@@ -38,14 +38,20 @@ let lnRatio = (a, b) => {
 }
 
 
-//squaresOf, 收盤(正數或 NaN)⇒ { sq, run }: sq 為各根對數漲跌之平方(前一根或當根為缺值者 NaN), run 為至該根止連續可算之漲跌根數(遇缺值自 0 重計)
+//ROUNDING, 對數漲跌、高低幅、距離和之絕對值不大於此者只是收盤、高、低之捨入(相對約 2^-52; 留 64 倍, 同 core/line 之係數檢查), 視為 0
+//  量測(合成資料, 價位 1e-6 ～ 1e9): 常數價之 ±32 個最末位以內之抖動全部歸 0; 非平盤之漲跌被歸 0 之比例, 每根波動 1e-12 者 1.3%、1e-11 者 0.1%、1e-10 以上者低於 0.05%
+let ROUNDING = 2 ** -46
+
+
+//squaresOf, 收盤(正數或 NaN)⇒ { sq, run }: sq 為各根對數漲跌之平方(只差捨入之漲跌記為 0; 前一根或當根為缺值者 NaN), run 為至該根止連續可算之漲跌根數(遇缺值自 0 重計)
+//  全為捨入之視窗若得非 0 之尺度, 以之推估、標準化或取對數即把捨入當成漲跌
 let squaresOf = (close) => {
     let sq = new Array(close.length).fill(NaN)
     let run = new Array(close.length).fill(0)
     for (let i = 1; i < close.length; i++) {
         let u = lnRatio(close[i], close[i - 1])
         if (!Number.isNaN(u)) {
-            sq[i] = u * u
+            sq[i] = Math.abs(u) <= ROUNDING ? 0 : u * u
             run[i] = run[i - 1] + 1
         }
     }
@@ -101,6 +107,7 @@ export {
     readWindows,
     longestSpec,
     lnRatio,
+    ROUNDING,
     squaresOf,
     lnVarOf,
     lnVarsOf,

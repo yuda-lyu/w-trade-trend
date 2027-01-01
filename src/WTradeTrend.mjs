@@ -29,6 +29,11 @@ import estimateVol from './estimateVol.mjs'
 import fitExcursion from './fitExcursion.mjs'
 import estimateExcursion from './estimateExcursion.mjs'
 import pairLead from './pairLead.mjs'
+import fitLagMove from './fitLagMove.mjs'
+import estimateLagMove from './estimateLagMove.mjs'
+import fitRhythm from './fitRhythm.mjs'
+import fitRhythmVol from './fitRhythmVol.mjs'
+import estimateRhythmVol from './estimateRhythmVol.mjs'
 import baseReturn from './baseReturn.mjs'
 import baseMaRatio from './baseMaRatio.mjs'
 import baseMaFlat from './baseMaFlat.mjs'
@@ -87,8 +92,15 @@ export {
     //其後最高、最低之距離之推估
     fitExcursion,
     estimateExcursion,
+    //知道日曆節奏之波動之推估
+    fitRhythm,
+    fitRhythmVol,
+    estimateRhythmVol,
     //兩條序列之相對強弱
     pairLead,
+    //剛好相隔 lag 根之漲跌
+    fitLagMove,
+    estimateLagMove,
     //簡單基準
     baseReturn,
     baseMaRatio,

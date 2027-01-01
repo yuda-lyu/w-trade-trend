@@ -1,4 +1,5 @@
 import pseudoRandom from 'wsemi/src/pseudoRandom.mjs'
+import pm2resolve from 'wsemi/src/pm2resolve.mjs'
 import { fail, readInt, readOpt } from './core/check.mjs'
 
 
@@ -53,7 +54,7 @@ function flipFlags(n, opt) {
         }
         if (!(typeof u === 'number' && u >= 0 && u < 1)) {
             //回傳拒絕中之 Promise(非同步之亂數函數)者須承接, 否則成為未處理之拒絕
-            Promise.resolve(u).catch(() => {})
+            pm2resolve(() => u)()
             throw fail('opt.rng', DESC_U)
         }
         out[i] = u < 0.5 ? 1 : 0

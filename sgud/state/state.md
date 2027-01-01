@@ -4,8 +4,14 @@
 
 ## 版本與最近驗證
 
-- `package.json` version 1.0.37(版號由發布流程升,本套件之工作不自改).
-- pl2087(2026-12-31,晚於 1.0.37):
+- `package.json` version 1.0.38(版號由發布流程升,本套件之工作不自改).
+- 晚於 1.0.38(2026-12-31):
+  - 新增`fitRhythm`(E9)、`fitRhythmVol`(E10)、`estimateRhythmVol`(E11):以高低幅與週期內之格推估其後數根之每根波動尺度,供`fitExcursion`、`estimateExcursion`用;形狀與係數由資料定,本套件不附.共用之讀取與自變數在`src/core/rhythm.mjs`;`fitVol`之最小平方抽至`src/core/line.mjs`共用.
+  - 新增`fitLagMove`(E12)、`estimateLagMove`(E13):下一根之標準化漲跌對`lag`根以前那一根者之斜率,與代入所得之下一根預期對數漲跌;斜率由使用端定,本套件不附.共用之自變數在`src/core/lag.mjs`;`fitVol`之序列讀取抽為`src/core/check.mjs`之`readCloseRange`共用.匯出 48 個.
+  - 上列五函數與`fitVol`、`estimateVol`把絕對值 ≤ 2^-46 之漲跌與高低幅視為 0(帳本 C3);`pairLead`另有自己之近零門檻.
+  - 2027-01-02 複核後:節奏之尺度於`scaleWindow`非週期整數倍時改各格均權且須不小於週期(E9);漲跌與高低幅之捨入下限擴及`fitVol`、`estimateVol`;讀長度改用 wsemi `arrLength`(長度少報者拒);`flipFlags`改用`pm2resolve`.
+  - 最近驗證:`npm test` 281 passing、0 pending、0 failing(24 檔);節奏、固定間隔、共用層之機械變異 1,154 個,存活 87 個,補案殺 24 個,其餘 63 個為等價(隨機比對);五函數對獨立參考解各約 2,000 組 0 不符;既有函數於既有夾具與隨機輸入下,改前改後之差僅限帳本〈五〉所列(含捨入級漲跌之輸入、自訂`length`之輸入、`flipFlags`之亂數回傳值為 thenable 或改寫標籤之 Promise);eslint 0 錯;README 之範例由`unit-readme`執行.
+- 1.0.38 所含(pl2087,2026-12-31):
   - 新增`pairLead`(E8):兩條收盤之相對強弱之讀數;規律未經本套件檢定,不附係數.匯出 43 個.
   - `src/core/vol.mjs`之`readWindows`增第三參數(元素之判準與描述;未給者同前),供`places`用;其餘函數之程式未動.
   - 最近驗證:`npm test` 233 passing、0 pending、0 failing(22 檔);`src/`改動行之機械變異 342 項,殺死 314 項,補案後再殺 3 項,其餘 22 項為等價、3 項為使迴圈不停止而由既有案測得;與獨立參考解對拍 10,000 組 0 不符,植入錯誤 7 種皆轉紅;既有 37 個函數新舊各 97,085 次呼叫之值 0 不同;eslint 0 錯;暫存夾建置之 UMD 匯出 43 個(版控之`dist/`未更新,由發布流程重建).
@@ -49,16 +55,18 @@
 | 目標(方向加幅度) | `touchReward` | G6 | `unit-touchReward` | 完成(方向與止損距離由呼叫端給定;觸及之判定同`touchFirst`,同根兩側皆觸及以碰止損計;目標距離溢位或下溢者該倍數為`NaN`) |
 | 方向與幅度之推估 | `fitMove`、`estimateMove` | E1、E2 | `unit-move` | 完成(比例與平均皆由 w-statistic 計算;模型只含有限數,可存 JSON) |
 | 方向與幅度之換算(由漂移與波動) | `driftMove` | E3 | `unit-driftMove` | 完成(機率與根數由 w-statistic `firstPassage`計算;不限期限;`opt.decay`為漂移之消退) |
-| 其後波動之推估 | `fitVol`、`estimateVol` | E4、E5、C2、C3 | `unit-vol` | 完成(最小平方由 w-statistic `regMpLine`計算;模型只含有限數,可存 JSON;只有大小,不含方向) |
+| 其後波動之推估 | `fitVol`、`estimateVol` | E4、E5、C2、C3 | `unit-vol` | 完成(最小平方由 w-statistic `regMpLine`計算;只差捨入之漲跌記為 0;模型只含有限數,可存 JSON;只有大小,不含方向) |
 | 其後最高、最低之距離之推估 | `fitExcursion`、`estimateExcursion` | E6、E7、C2 | `unit-excursion` | 完成(倍數依機會之次序必不變小,可存 JSON;兩側各自計算,不含方向;逐根展開,耗時與「根數 × horizon」成正比) |
+| 知道日曆節奏之波動之推估 | `fitRhythm`、`fitRhythmVol`、`estimateRhythmVol` | E9 ~ E11、C2、C3 | `unit-rhythm` | 完成(高低幅 × 週期內之格;`scaleWindow`須不小於`period`,尺度以各格均權;形狀等權平均並附各格根數;明顯程度由近期自估;`vol`為每根之尺度(約每根漲跌標準差之 1.5 倍),倍數須以同一種尺度定;模型只含有限數,可存 JSON) |
 | 兩條序列之相對強弱 | `pairLead` | E8、C2、C3 | `unit-pairLead` | 完成(只給讀數與每根波動;四個量同時有值或同時為`NaN`;缺值跨根者之變異以每根計;近零門檻隨波動而定) |
+| 剛好相隔之漲跌 | `fitLagMove`、`estimateLagMove` | E12、E13、C2、C3 | `unit-lagMove` | 完成(只看一個間隔;多間隔挑最大之校正由使用端以`flipFlags`、`flipBars`做;模型只含有限數,可存 JSON) |
 | 轉折目標(限定前一狀態) | `turnTarget` | G5 | `unit-turnTarget` | 完成(只組合既有函數;opt 含`lastIndex`原樣轉交) |
 | 簡單基準 | `baseReturn`、`baseMaRatio` | B1、B2 | `unit-baseline` | 完成 |
 | 簡單基準(無趨勢之目標;以零為中心) | `baseReturnFlat`、`baseMaFlat` | B3、C2、C3 | `unit-baseFlat` | 完成(單一來源:B1、B2 之輸出經 −\|log1p\|;比值極小時精度下降,見 B3) |
 | 條件目錄 | `stabilityLevel`、`makeEntry`、`LEVELS`、`HORIZON_KINDS`、`USES` | K1、K2 | `unit-catalog` | 完成(F5、F17②) |
 | 對照(價格序列之保漂移重抽) | `flipBars` | R2 | `unit-flip` | 完成(旗標由呼叫端給定;價格欄缺值拒收為有界例外;各根最後以比較確保高 >= 低) |
 | 對照之旗標(可播種) | `flipFlags` | R1 | `unit-flip` | 完成(亂數源 wsemi `pseudoRandom(seed, true)`,MT19937;本套件不自寫產生器) |
-| 匯出與輸入檢測 | `src/WTradeTrend.mjs`(43 個具名匯出) | A1、A2、C1 | `unit-api` | 完成(F4;opt 逐鍵分類;無 default) |
+| 匯出與輸入檢測 | `src/WTradeTrend.mjs`(48 個具名匯出) | A1、A2、C1 | `unit-api` | 完成(F4;opt 逐鍵分類;無 default) |
 | 因果 | 特徵類函數 | C2 | `unit-causal` | 完成 |
 | README 之範例可執行 | — | D2 | `unit-readme` | 完成(〈用法〉之`js`範例比對所註之輸出;〈一〉第 9 點之範例以含平盤段之資料執行;其餘`alias`範例無自動測試) |
 | w-statistic 之接縫 | — | I | `unit-integration` | 完成 |
@@ -66,8 +74,7 @@
 
 ## 已知缺口與待辦
 
-- 已知限制見帳本〈四〉(平方量於原單位之溢位、有效點不足 2 之段為無趨勢、`spreadOhlc`不檢開收落在高低之間、`turnTarget`兩次讀取`seg`與`opt`、`touchBalance`／`touchFirst`之浮點界線、`readObj`讀得到原型鏈欄位、`baseReturnFlat`／`baseMaFlat`於極小比值之精度、`touchReward`與`fitMove`不計成本與跳空且`count`不是獨立樣本數、`driftMove`之前提與超出範圍者、`fitVol`與`estimateVol`之樣本重疊、厚尾、水準改變與長序列之耗時、`fitExcursion`與`estimateExcursion`之樣本重疊、方向明顯之期間、以收盤代入高低者與不能當止損距離之 0、1、`NaN`、`pairLead`之當根缺值與缺值多時幾乎無可算者).
-- 可整理(不影響結果):起訖點`lo`、`hi`之讀取與訊息於`fitMove`、`fitVol`、`fitExcursion`各寫一份,宜抽至`src/core/check.mjs`共用.
+- 已知限制見帳本〈四〉(平方量於原單位之溢位、有效點不足 2 之段為無趨勢、`spreadOhlc`不檢開收落在高低之間、`turnTarget`兩次讀取`seg`與`opt`、`touchBalance`／`touchFirst`之浮點界線、`readObj`讀得到原型鏈欄位、`baseReturnFlat`／`baseMaFlat`於極小比值之精度、`touchReward`與`fitMove`不計成本與跳空且`count`不是獨立樣本數、`driftMove`之前提與超出範圍者、`fitVol`與`estimateVol`之樣本重疊、厚尾、水準改變與長序列之耗時、`fitExcursion`與`estimateExcursion`之樣本重疊、方向明顯之期間、以收盤代入高低者與不能當止損距離之 0、1、`NaN`、`pairLead`之當根缺值與缺值多時幾乎無可算者、`fitRhythm`～`estimateRhythmVol`之樣本重疊、形狀改變須重定、`vol`不是漲跌之標準差與形狀之等權平均於少根之格及極端根之偏差、`fitLagMove`／`estimateLagMove`只看一個間隔且`t`以各根之 xy 互不相關為前提).
 - 尚無以真實資料之驗證(本套件之測試皆為合成資料).
 - 條件文件之各條證據出自使用端之條件目錄,本套件未重驗.提出端已依其紀錄確認(Gitea #306):條件 6、7 之「含未參與設計之標的」與參照指標增量、條件 2～8 之四等分級序三段皆遞增、各條之分層層內增量之敘述;並列說明之規則「事先寫定」亦出自提出端,本套件無從覆核;Gitea #307 所補明之四點(殘差起始處、並列說明之標準差、日線 7 日未觸發、條件 5 之分層)同為提出端依其紀錄之回覆,本套件只能核對可依文字實作之殘差部分.
 - 待提出端確認(不以推測補):①其回覆稱研究成品之迴圈「自第 180 個有效之配對起」計算,此數合日線之窗(180 根),而條件 2(4 小時線)之文件窗為 1080 根(第 1080 個起有值),4 小時線之起算根為何;②並列說明規則「換用同組另一者之標準差,並列與否不變」只就日線 14 日陳述,日線 7 日之「未觸發」於該取法下是否亦同未載.

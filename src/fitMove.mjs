@@ -1,6 +1,6 @@
 import fitGradeProbs from 'w-statistic/src/fitGradeProbs.mjs'
 import fitGradeMeans from 'w-statistic/src/fitGradeMeans.mjs'
-import { fail, readNums, readPositives, readDirs, readInt, readObj, readList, readOpt, strictArr } from './core/check.mjs'
+import { fail, readNums, readPositives, readDirs, readObj, readList, readRange, readOpt, strictArr } from './core/check.mjs'
 import { readAsc, readMultiples, DESC_ASC, QTYS, gradeOf } from './core/move.mjs'
 
 
@@ -39,11 +39,7 @@ let readItem = (x, nm) => {
     let outcome = readRows(gr('outcome'), `${rs}.outcome`, m, n, readDirs)
     let reward = readRows(gr('reward'), `${rs}.reward`, m, n, readNums)
     let bars = readRows(gr('bars'), `${rs}.bars`, m, n, readPositives)
-    let lo = readInt(get('lo'), `${nm}.lo`, { min: 0 }, 'a non-negative integer')
-    let hi = readInt(get('hi'), `${nm}.hi`, { min: 0 }, 'a non-negative integer')
-    if (!(lo < hi && hi <= n)) {
-        throw fail(`${nm}.hi`, 'an integer with lo < hi <= the length of score')
-    }
+    let { lo, hi } = readRange(get, nm, n, 'score')
     return { score, multiples, side, outcome, reward, bars, lo, hi }
 }
 

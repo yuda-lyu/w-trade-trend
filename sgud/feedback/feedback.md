@@ -25,3 +25,6 @@
 | 2026-12-31 | 全域技能 | role-researcher-for-calculation references/reference-solution-traps.md | #19 建議補一點:以高精度套件覆核浮點程式時,輸入須由浮點之位元(或`toString(2)`)還原.decimal.js 之`new Decimal(數字)`取最短之十進位字面,不是該浮點之精確值,經相減或標準化放大後會出現大量假性超差 | 本套件經驗第 90 條:改以位元還原後,28,392 點超差由大量降為 0 |
 | 2026-12-31 | 全域技能 | role-researcher-for-calculation Step 4 | #20 建議補一點:參考解給容差者,須記錄「差 ÷ 容差」之最大值;遠小於 1(如 0.01 以下)即容差過寬,收緊後再以植入錯誤確認會紅.有門檻之函數另標出距門檻一成以內者,只略去其有無值之差並限制個數 | 本套件經驗第 91、92 條;`test/tools/refPair.mjs`之`tol`、`edge` |
 | 2026-12-31 | 全域技能 | role-coder-for-validate references/對拍工具.md §1 | #21 建議補一點:雜湊函數回傳值時不用`v8.serialize`之位元組(同值而引擎內部存法不同者位元組不同,如`[0.5, 1, 2]`之首項改為 0 後與`[0, 1, 2]`不同),改逐值走訪並以 8 位元組浮點寫入;自驗加「舊版對舊版須為 0」 | 本套件經驗第 95 條:程式未動之函數報出 5,360 處假差異 |
+| 2027-01-02 | 全域技能 | role-researcher-for-calculation、role-coder-for-validate(承接 #19～#21) | #22 處置結果:#19～#21 三條技能提案已採用 | 主控告知 |
+| 2027-01-02 | 自有套件 | w-statistic(承接 2026-12-29 `regMpLine`一列) | #23 處置結果:`regMpLine`已回傳`tolerances`;其定義為各欄對其餘各欄之 1 − R²,與`fitVol`之判定(對其前各欄)不同,本套件只用於略去逐欄迴歸,不改判定 | 本套件`src/core/line.mjs`;規則帳本 E4(4,000 組整組結論相異 116 組) |
+| 2027-01-02 | 全域技能 | role-coder-for-test §5 | #24 固定之`mocha --parallel`工作行程數為邏輯核心數 − 1;派工另限行程數至多為邏輯核心數 − 2 時兩者相衝.建議補一句:受行程數限制者以`npm test -- --jobs N`收斂,不改`package.json` | 8 邏輯核心之機器上`mocha --parallel`起 7 個工作行程;本輪以`--jobs 4`跑全套 280 passing |

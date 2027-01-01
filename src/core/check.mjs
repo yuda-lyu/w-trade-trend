@@ -2,6 +2,7 @@ import isenum from 'wsemi/src/isenum.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
 import isPlainObj from 'wsemi/src/isPlainObj.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
+import arrLength from 'wsemi/src/arrLength.mjs'
 
 
 //內部共用(不對外匯出, 不入 src/WTradeTrend.mjs): 輸入之檢測(規則帳本 C1; dspec〈輸入參數之檢測機制〉)
@@ -24,6 +25,17 @@ let fail = (name, desc) => new Error(`invalid ${name}: must be ${desc}`)
 let isArrLike = (v) => Array.isArray(v) || (ArrayBuffer.isView(v) && !(v instanceof DataView))
 
 
+//lengthOf, 陣列或型別陣列(呼叫端已判型)之可走訪長度(wsemi arrLength; 長度只讀一次): 讀不到、不是合法之陣列長度、少報(Proxy 回報之 length 小於實際)者拋 'a readable array'
+//  arrLength 以 null 表不可用, 須明比(null >= 0 為 true, 不可以大小比較代之); 型別陣列取其內部之長度, 不受自訂之 length 影響
+let lengthOf = (v, name) => {
+    let n = arrLength(v)
+    if (n === null) {
+        throw fail(name, 'a readable array')
+    }
+    return n
+}
+
+
 //readArr, 逐元素讀取並轉換為一般陣列(每元素只讀一次, 其後只用副本): 非陣列拋 'an array'; 判型、讀長度或讀元素拋錯(已撤銷之 Proxy、存取器等)拋 'a readable array' 或帶索引之 'a readable value'; conv(x, i) 為元素之轉換(無效者由 conv 拋錯)
 let readArr = (v, name, conv) => {
     let ok
@@ -36,17 +48,7 @@ let readArr = (v, name, conv) => {
     if (!ok) {
         throw fail(name, 'an array')
     }
-    let n
-    try {
-        n = v.length
-    }
-    catch (err) {
-        throw fail(name, 'a readable array')
-    }
-    //長度須為陣列可有之長度(0 ~ 2^32 − 1; Proxy 可回傳任意之 length, 含非數字)
-    if (!(Number.isSafeInteger(n) && n >= 0 && n <= 4294967295)) {
-        throw fail(name, 'a readable array')
-    }
+    let n = lengthOf(v, name)
     let out
     try {
         out = new Array(n)
@@ -211,17 +213,7 @@ let readList = (v, name) => {
     if (!ok) {
         throw fail(name, 'an array')
     }
-    let n
-    try {
-        n = v.length
-    }
-    catch (err) {
-        throw fail(name, 'a readable array')
-    }
-    //長度須為陣列可有之長度(0 ~ 2^32 − 1; Proxy 可回傳任意之 length, 外審 2026-12-03 指出)
-    if (!(Number.isSafeInteger(n) && n >= 0 && n <= 4294967295)) {
-        throw fail(name, 'a readable array')
-    }
+    let n = lengthOf(v, name)
     let at = (i) => {
         try {
             return v[i]
@@ -231,6 +223,26 @@ let readList = (v, name) => {
         }
     }
     return { n, at }
+}
+
+
+//readRange, 定式之一條序列之起訖點 { lo, hi }(fitVol、fitMove、fitExcursion、fitLagMove、fitRhythm、fitRhythmVol 共用): 非負整數且 lo < hi <= n
+//  get 為 readObj 所回之讀取函數; of 為長度所依之欄名(程式常數, 只用於訊息)
+let readRange = (get, nm, n, of) => {
+    let lo = readInt(get('lo'), `${nm}.lo`, { min: 0 }, 'a non-negative integer')
+    let hi = readInt(get('hi'), `${nm}.hi`, { min: 0 }, 'a non-negative integer')
+    if (!(lo < hi && hi <= n)) {
+        throw fail(`${nm}.hi`, `an integer with lo < hi <= the length of ${of}`)
+    }
+    return { lo, hi }
+}
+
+
+//readCloseRange, 定式之一條序列 { close, lo, hi }(fitVol、fitLagMove 共用): 收之有效數字須 > 0, 起訖點同 readRange
+let readCloseRange = (x, nm) => {
+    let get = readObj(x, nm, 'an object { close, lo, hi }')
+    let close = readPositives(get('close'), `${nm}.close`)
+    return { close, ...readRange(get, nm, close.length, 'close') }
 }
 
 
@@ -332,6 +344,8 @@ export {
     readStr,
     readObj,
     readList,
+    readRange,
+    readCloseRange,
     readOpt,
     optNum,
     strictNum,

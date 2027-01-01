@@ -1,27 +1,7 @@
-import regMpLine from 'w-statistic/src/regMpLine.mjs'
-import { fail, readObj, readPositives, readInt, readList, readOpt } from './core/check.mjs'
+import { fail, readInt, readList, readOpt, readCloseRange } from './core/check.mjs'
 import { ssSum } from './core/num.mjs'
 import { POS_INT, readWindows, longestSpec, squaresOf, lnVarOf, lnVarsOf } from './core/vol.mjs'
-
-
-//readItem, 一條序列 { close, lo, hi }(起訖點之判準與訊息同 fitMove)
-let readItem = (x, nm) => {
-    let get = readObj(x, nm, 'an object { close, lo, hi }')
-    let close = readPositives(get('close'), `${nm}.close`)
-    let lo = readInt(get('lo'), `${nm}.lo`, { min: 0 }, 'a non-negative integer')
-    let hi = readInt(get('hi'), `${nm}.hi`, { min: 0 }, 'a non-negative integer')
-    if (!(lo < hi && hi <= close.length)) {
-        throw fail(`${nm}.hi`, 'an integer with lo < hi <= the length of close')
-    }
-    return { close, lo, hi }
-}
-
-
-//lineOf, 最小平方(w-statistic 之 regMpLine) ⇒ { m, resid }: m 為各欄之係數、末為截距; resid 為各列之殘差
-let lineOf = (xs, ys) => {
-    let m = regMpLine(xs, ys.map((y) => [y]), { useRegIntercept: true, useSync: true }).coes.map((r) => r[0])
-    return { m, resid: ys.map((y, i) => xs[i].reduce((s, x, k) => s - m[k] * x, y - m[xs[i].length])) }
-}
+import { fitLnVars } from './core/line.mjs'
 
 
 /**
@@ -58,7 +38,7 @@ function fitVol(data, windows, horizon, opt) {
     }
     let items = []
     for (let d = 0; d < D.n; d++) {
-        items.push(readItem(D.at(d), `data[${d}]`))
+        items.push(readCloseRange(D.at(d), `data[${d}]`))
     }
     let ws = readWindows(windows, 'windows')
     let h = readInt(horizon, 'horizon', ...POS_INT)
@@ -85,26 +65,17 @@ function fitVol(data, windows, horizon, opt) {
         throw fail('data', 'data with more usable bars than the number of windows plus 1')
     }
 
-    //各欄先減其平均並除以其標準差再配適(係數再換回), 係數之精度不受量級與平移影響
-    let meanOf = (f) => ssSum(ys.map((_, i) => f(i))) / count
-    let my = meanOf((i) => ys[i])
-    let ms = ws.map((_, k) => meanOf((i) => xs[i][k]))
-    let ss = ws.map((_, k) => Math.sqrt(meanOf((i) => (xs[i][k] - ms[k]) ** 2)))
-    let zs = xs.map((row) => row.map((x, k) => (x - ms[k]) / ss[k]))
-    //係數無從定出者拋錯: 某欄之變動只有捨入之量級(收盤之捨入於漲跌之平均大小為 r 時, 使變異之對數有約 2^-52 ÷ r 之誤差), 或某欄可由其前各欄算得(殘差之平方平均為 1 − R²)
-    let flat = (k) => !(ss[k] > Math.max(1e-9, 2 ** -46 * Math.exp(-ms[k] / 2)))
-    let tied = (k) => k > 0 && !(lineOf(zs.map((z) => z.slice(0, k)), zs.map((z) => z[k])).resid.reduce((s, u) => s + u * u, 0) / count > 1e-9)
-    if (ws.some((_, k) => flat(k)) || ws.some((_, k) => tied(k))) {
+    let line = fitLnVars(xs, ys)
+    if (line === null) {
         throw fail('data', 'data whose volatilities over the windows vary and are not proportional to each other')
     }
-    let { m, resid } = lineOf(zs, ys.map((y) => y - my))
-    let coefs = ws.map((_, k) => m[k] / ss[k])
+    let { coefs, resid } = line
     //由對數還原之校正: 實際變異 ÷ 未校正之推估變異 之平均
-    let smear = meanOf((i) => Math.exp(resid[i]))
+    let smear = ssSum(resid.map((u) => Math.exp(u))) / count
     if (!Number.isFinite(smear)) {
         throw fail('data', 'data whose volatilities are within the range the fitted coefficients can represent')
     }
-    let base = my + m[ws.length] - coefs.reduce((s, c, k) => s + c * ms[k], 0) + Math.log(smear)
+    let base = line.base + Math.log(smear)
     return { windows: ws, horizon: h, minLongest, base, coefs, smear, count }
 }
 

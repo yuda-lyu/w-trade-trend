@@ -11,6 +11,13 @@ let SEG3 = { segs: [{ a: 0, b: 3, dir: 1 }, { a: 3, b: 5, dir: 0 }, { a: 5, b: 8
 let Y40 = Array.from({ length: 40 }, (_, i) => Math.log(100 + i + (i % 3)))
 let BARS = { high: [11, 12, 13, 14], low: [9, 10, 11, 12], close: [10, 11, 12, 13] }
 let MOVES = [{ score: [0.9, 0.2], result: { multiples: [1], side: [1, 1], outcome: [[1, -1]], reward: [[1, -1]], bars: [[2, 1]] }, lo: 0, hi: 2 }]
+//BEATS、BEAT, 週期 2 之合成 K 線與其形狀(fitRhythmVol 用)
+let BEATS = [(() => {
+    let close = Array.from({ length: 40 }, (_, i) => 100 + 3 * Math.sin(i * i))
+    let k = (i) => 1 + (i % 2 === 0 ? 0.02 : 0.01) * (2 + Math.sin(i * i + 1))
+    return { high: close.map((c, i) => c * k(i)), low: close.map((c, i) => c / k(i)), close, first: 0, lo: 0, hi: 40 }
+})()]
+let BEAT = { period: 2, scaleWindow: 3, shape: [1.6, 0.4] }
 let VOLS = [{ close: [100, 102, 101, 104, 103, 103.5, 101, 102, 98, 101], lo: 0, hi: 10 }]
 
 //收 opt 之函數: [名稱, 呼叫(opt), 有無嚴格鍵]
@@ -39,12 +46,14 @@ let WITH_OPT = [
     ['flipFlags', (o) => NAMED.flipFlags(3, o), true],
     ['flipBars', (o) => NAMED.flipBars({ open: [1, 2], high: [2, 3], low: [1, 2], close: [1.5, 2.5] }, [0, 1], o), true],
     ['pairLead', (o) => NAMED.pairLead([1, 2, 4, 2, 4, 8, 16], [1, 2, 1, 2, 8, 4, 8], 2, [1], [3], o), true],
+    ['fitRhythmVol', (o) => NAMED.fitRhythmVol(BEATS, BEAT, [1], [2], 1, o), true],
+    ['fitLagMove', (o) => NAMED.fitLagMove(VOLS, 1, 1, o), true],
 ]
 
 
 describe('unit-api', function() {
 
-    it('A1 入口只有具名匯出(43 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
+    it('A1 入口只有具名匯出(48 個; 無 default), 各為其來源模組之同一件; 整組(命名空間)不可擴充、不可改寫', async function() {
         //規格: 帳本 A1(建置入口只用具名匯出; 整組以 import * as 取用)
         let names = Object.keys(NAMED).sort()
         assert.ok(!('default' in NAMED))
@@ -61,7 +70,7 @@ describe('unit-api', function() {
         }, TypeError)
         assert.deepStrictEqual(names, [
             'HORIZON_KINDS', 'KINDS', 'LEVELS', 'TURN_TYPES', 'USES',
-            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateExcursion', 'estimateMove', 'estimateVol', 'eventFlags', 'eventWithin', 'fitExcursion', 'fitMove', 'fitVol', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue', 'pairLead',
+            'accel', 'baseMaFlat', 'baseMaRatio', 'baseReturn', 'baseReturnFlat', 'buildAxes', 'driftMove', 'estimateExcursion', 'estimateLagMove', 'estimateMove', 'estimateRhythmVol', 'estimateVol', 'eventFlags', 'eventWithin', 'fitExcursion', 'fitLagMove', 'fitMove', 'fitRhythm', 'fitRhythmVol', 'fitVol', 'flipBars', 'flipFlags', 'groupRuns', 'makeEntry', 'normMaxAbs', 'normValue', 'pairLead',
             'spread3', 'spreadColumns', 'spreadOhlc', 'spreadRecent', 'speed', 'stabilityLevel', 'touchBalance', 'touchFirst', 'touchReward', 'trendOf', 'trendSegments', 'trendStates', 'turnRate', 'turnTarget', 'turningPoints', 'twoSegmentRate',
         ].sort())
     })
@@ -124,9 +133,13 @@ describe('unit-api', function() {
             [() => NAMED.fitMove(MOVES, { minCount: SECRET }), 'invalid opt.minCount: must be a non-negative integer'],
             [() => NAMED.driftMove(0.003, 0.02, 0.05, { multiples: SECRET }), 'invalid opt.multiples: must be an array'],
             [() => NAMED.driftMove(0.003, 0.02, 0.05, { decay: SECRET }), 'invalid opt.decay: must be a positive number'],
+            [() => NAMED.fitLagMove(VOLS, 1, 1, { cap: SECRET }), 'invalid opt.cap: must be a positive number or null'],
             [() => NAMED.fitVol(VOLS, [1, 3], 1, { minLongest: SECRET }), 'invalid opt.minLongest: must be an integer greater than the second longest window (if any) and not greater than the longest window'],
             [() => NAMED.pairLead([1, 2], [2, 1], 1, [1], [2], { minShare: SECRET }), 'invalid opt.minShare: must be a number within (0, 1]'],
             [() => NAMED.pairLead([1, 2], [2, 1], 1, [1], [2], { clip: SECRET }), 'invalid opt.clip: must be a positive number'],
+            [() => NAMED.fitRhythmVol(BEATS, BEAT, [1], [2], 1, { depthWindow: SECRET }), 'invalid opt.depthWindow: must be an integer greater than 1'],
+            [() => NAMED.fitRhythmVol(BEATS, BEAT, [1], [2], 1, { minDepth: SECRET }), 'invalid opt.minDepth: must be an integer greater than 1 and not greater than depthWindow'],
+            [() => NAMED.fitRhythmVol(BEATS, BEAT, [1], [2], 1, { minCycles: SECRET }), 'invalid opt.minCycles: must be an integer greater than the second longest cycle (if any) and not greater than the longest cycle'],
         ]
         for (let [f, msg] of cases) {
             throwsMsg(assert, f, msg, SECRET)
@@ -184,6 +197,17 @@ describe('unit-api', function() {
         let arr = [1, 2, 3]
         Object.defineProperty(arr, 1, { get: thrower })
         throwsMsg(assert, () => NAMED.baseReturn(arr, 1), 'invalid close[1]: must be a readable value', 'S3CRET-C1c')
+        //少報長度之代理物件(其後之元素會靜默略過)以固定訊息拒絕; 型別陣列取內部之長度, 不受自訂之 length 影響
+        let short = (a, n) => new Proxy(a, { get: (t, k, r) => (k === 'length' ? n : Reflect.get(t, k, r)) })
+        for (let n of [0, 2]) {
+            throwsMsg(assert, () => NAMED.normValue(short([1, 2, 3], n)), 'invalid x: must be a readable array')
+            throwsMsg(assert, () => NAMED.stabilityLevel(short([{}, {}, {}], n)), 'invalid segments: must be a readable array')
+        }
+        for (let len of [2, 99]) {
+            let typed = Float64Array.from([3, 1, 4, 1, 5])
+            Object.defineProperty(typed, 'length', { value: len })
+            assert.deepStrictEqual(NAMED.normValue(typed, { window: 3 }), NAMED.normValue([3, 1, 4, 1, 5], { window: 3 }))
+        }
     })
 
     it('C1d 數值序列之非有效數字為缺值(不拒); 旗標、位置、時刻、段之結構之元素無效即拒(帶索引)', function() {

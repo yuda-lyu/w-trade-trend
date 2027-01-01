@@ -2,6 +2,7 @@ import assert from 'assert/strict'
 import fitVol from '../src/fitVol.mjs'
 import estimateVol from '../src/estimateVol.mjs'
 import driftMove from '../src/driftMove.mjs'
+import { fitLnVars } from '../src/core/line.mjs'
 import { lcg, sameArr, sameDeep, throwsMsg } from './tools/synth.mjs'
 import { refMeanSq, refRow, refRows, refFit, solveQr, solveExact } from './tools/refVol.mjs'
 
@@ -260,9 +261,9 @@ describe('unit-vol', function() {
         //收盤循環 1、4、2、0.5: 漲跌之平方逐位為 (2 ln 2)²、(ln 2)² 交替, 其後 2 根之平均逐位恆定
         let z = fitVol(whole(Array.from({ length: 35 }, (_, i) => [1, 4, 2, 0.5][i % 4])), [1], 2)
         assert.ok(Object.is(z.coefs[0], 0) && z.smear === 1 && sameDeep(JSON.parse(JSON.stringify(z)), z))
-        //每 3 根收盤為一組(其後接缺值), 即可任意指定一組(近 1 根、其後 1 根)之漲跌: 多數組之近 1 根為 1、e^−0.5, 其後為 1、1e-15, 使斜率很大; 另一組近 1 根極小而其後為 1, 使其殘差大到指數溢位
+        //每 3 根收盤為一組(其後接缺值), 即可任意指定一組(近 1 根、其後 1 根)之漲跌: 多數組之近 1 根為 1、e^−0.5, 其後為 1、1e-13(須大於只差捨入之 2^-46), 使斜率很大; 另一組近 1 根極小而其後為 1, 使其殘差大到指數溢位
         let pair = (u, v) => [100, 100 * Math.exp(u), 100 * Math.exp(u) * (1 + v), NaN]
-        let rows = Array.from({ length: 4000 }, (_, i) => (i % 2 ? pair(1, 1) : pair(Math.exp(-0.5), 1e-15))).flat()
+        let rows = Array.from({ length: 4000 }, (_, i) => (i % 2 ? pair(1, 1) : pair(Math.exp(-0.5), 1e-13))).flat()
         assert.ok(Number.isFinite(fitVol(whole(rows), [1], 1).smear))
         throwsMsg(assert, () => fitVol(whole([...rows, ...pair(Math.exp(-8), 1)]), [1], 1), 'invalid data: must be data whose volatilities are within the range the fitted coefficients can represent')
     })
@@ -284,6 +285,63 @@ describe('unit-vol', function() {
                 }
             }
         }
+    })
+
+    it('E4m 只差捨入之收盤(漲跌大小不大於 2^-46)視為無漲跌: 全為捨入者無可計之根、代入全無值; 捨入之平盤段與完全相同之平盤段結果相同; 大於者照算', function() {
+        //規格: 規則帳本 E4(漲跌之捨入下限)、C3
+        let p = 123.45
+        let noise = Array.from({ length: 400 }, (_, i) => (i % 2 === 0 ? p : p * (1 + Number.EPSILON)))
+        assert.strictEqual(new Set(noise).size, 2)
+        throwsMsg(assert, () => fitVol(whole(noise), [1, 5], 3), FEW)
+        let model = { windows: [1, 5], horizon: 1, minLongest: 5, base: -1, coefs: [0.3, 0.3] }
+        assert.ok(estimateVol(model, noise).every(Number.isNaN))
+        //第 100 ~ 160 根改為平盤, 一為完全相同、一為只差捨入(段之首末同值, 段外之漲跌相同) ⇒ 結果逐位相同
+        let base = walk(300, 17)
+        let q = base[99]
+        let flat = base.map((v, i) => (i >= 100 && i <= 160 ? q : v))
+        let jitter = base.map((v, i) => (i >= 100 && i <= 160 ? (i % 2 === 0 ? q : q * (1 + Number.EPSILON)) : v))
+        assert.ok(!sameArr(jitter, flat))
+        assert.ok(sameDeep(fitVol(whole(jitter), [1, 5], 3), fitVol(whole(flat), [1, 5], 3)))
+        assert.ok(sameArr(estimateVol(model, jitter), estimateVol(model, flat)))
+        //大於下限之極小漲跌照算
+        let tiny = Array.from({ length: 200 }, (_, i) => p * (1 + (i % 2) * 1e-12))
+        assert.ok(estimateVol(model, tiny)[199] > 0)
+        //恰為 2^-46 者亦視為無漲跌
+        let b = 65 / 64 - 33 * 2 ** -52
+        let a = b + 65 * 2 ** -52
+        assert.strictEqual(Math.log1p((a - b) / b), 2 ** -46)
+        assert.ok(Number.isNaN(estimateVol({ windows: [1], horizon: 1, minLongest: 1, base: 0, coefs: [0.5] }, [1, b, a])[2]))
+    })
+
+    it('E4n 無從定出之兩界(core/line): 欄之標準差恰為 1e-9 者回 null、大於者照定; 某欄近似其前兩欄之和(1 − R² 約 4e-9, 大於 1e-9)者照定且取回係數', function() {
+        //規格: 規則帳本 E4(無從定出者拋錯之②③)
+        let at = (d) => fitLnVars([[-d], [d], [-d], [d]], [1, 2, 3, 5])
+        assert.strictEqual(at(1e-9), null)
+        assert.ok(at(2e-9) !== null)
+        //各欄對其餘各欄之 1 − R² 有不大於 1e-8 者, 逐欄對其前各欄覆核後照定
+        let rnd = lcg(5)
+        let gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd())
+        let xs = Array.from({ length: 200 }, () => {
+            let u = gauss()
+            let v = gauss()
+            return [u, v, u + v + 9e-5 * gauss()]
+        })
+        let r = fitLnVars(xs, xs.map(([u, v, s]) => 1 + 2 * u + 3 * v + 4 * s))
+        assert.ok(r !== null)
+        for (let [k, want] of [2, 3, 4].entries()) {
+            assert.ok(Math.abs(r.coefs[k] - want) < 1e-4, `coefs[${k}] ${r.coefs[k]}`)
+        }
+    })
+
+    it('E4o 某欄對其前各欄之 1 − R² 恰為 1e-9 者回 null、略大者照定', function() {
+        //規格: 規則帳本 E4(無從定出者拋錯之③: 1 − R² ≤ 1e-9)
+        //第 2 欄 = 第 1 欄 + e × xw; 下列之值使 1 − R² 之實算值恰為 1e-9(取決於 regMpLine 之捨入: w-statistic 改其算法而本案轉紅者, 另找一組)
+        let xu = [-1, 9, -8, 0, 3]
+        let xw = [6, -2, 7, -7, 9]
+        let at = (e) => fitLnVars(xu.map((x, i) => [x, x + e * xw[i]]), [1, 2, 3, 4, 5])
+        let e = 0.000030840120706195333
+        assert.strictEqual(at(e), null)
+        assert.ok(at(e * 1.001) !== null)
     })
 
     it('E4k 輸入無效者拋錯: 訊息固定、帶名稱與索引而不含傳入之值', function() {
